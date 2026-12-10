@@ -56,7 +56,7 @@ def load_one(path):
         return json.loads(archive.read(archive.namelist()[0]))
 
 
-def clients(path, *, fields=None):
+def clients(path, *, fields=None, include_first_output=False):
     outcomes = {}
     seen = set()
     phases = Counter()
@@ -86,6 +86,10 @@ def clients(path, *, fields=None):
                             and 0 <= cached <= prompt and prompt > 0 else None)
                 outcomes[key] = {"clientTtftNs": round(ttft["value"] * NS_PER_MS), "stages": None,
                                  "reportedPrompt": reported}
+                if include_first_output and (ttfo := row["metrics"].get("time_to_first_output_token")) is not None:
+                    if ttfo["unit"] != "ms" or not ttfo["value"] > 0:
+                        raise ValueError("unexpected first-output metric")
+                    outcomes[key]["clientTtfoNs"] = round(ttfo["value"] * NS_PER_MS)
     return outcomes, phases
 
 

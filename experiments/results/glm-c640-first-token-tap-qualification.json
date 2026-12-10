@@ -19,6 +19,7 @@
       "revision": "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
     }
   },
+  "firstContentJournal": "/logs/agentic/dyno-lean-first-content",
   "firstTokenDependencySha256": {
     "disagg.py": "3d743f8c94411ee2b55ab0777739689afc11f2515c7baaed6e9d650d5b5db097",
     "formatting.py": "f963631b42ffd63b712498c57de43f9b59dfd723a0ff0eac8d7fe5d934b35715",

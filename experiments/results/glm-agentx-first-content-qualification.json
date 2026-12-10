@@ -1,0 +1,20 @@
+{
+  "ambiguousFrameDigestWithheld": true,
+  "firstNonReasoningOutputNs": 130,
+  "kind": "glm-agentx-first-content-qualification",
+  "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input",
+  "mismatchedHttpBodyRejected": true,
+  "missingPayloadDistinguished": true,
+  "nativeParsedResponsesPreserved": true,
+  "nativeSourceSha256": {
+    "common.models.record_models": "43f818a03b55de6c23d714987bf95b7b7713c044a30d691b35dc03618999d65c",
+    "endpoints.openai_chat": "1560670c574c9633411e2171717be8ba7eacdbe3429a820250bfcbb2fbb54b22",
+    "metrics.types.time_to_first_output_token_metric": "aacca5ddf1b90f57e98190ab7ff5df8392e0d39e4984c238438d2beb92083383",
+    "metrics.types.ttft_metric": "c7387399f5bcef3e2be6b066756dee0fcface22d6d1211817ed0f3986bfaad3c",
+    "records.inference_result_parser": "21a00e0f005bf907f289d544c6002985719dd083544227aa485d26122a540ca3"
+  },
+  "reasoningFirstContentNs": 80,
+  "schemaVersion": 1,
+  "usageAndRoleOnlyFramesSkipped": true,
+  "wireStopShapeObserved": true
+}

@@ -11,6 +11,7 @@ from shlex import join
 import yaml
 
 from dynosim.capture import json_bytes
+from .glm_agentx_first_content_capture import DIRECTORY as FIRST_CONTENT_DIR, ENV as FIRST_CONTENT_ENV
 from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
@@ -55,7 +56,7 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
-            capture_first_token=False):
+            capture_first_token=False, capture_first_content=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -74,13 +75,16 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                               DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640", **{FIRST_TOKEN_ENV: "1"})
     for phase, config in by_phase.items():
         phase_clock = phase == "gpu-profile" and phase_relative
-        if capture_sends or phase_clock:
+        first_content = capture_first_content and phase == "host-trace"
+        if capture_sends or phase_clock or first_content:
             config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
             env = config["benchmark"]["env"]
             previous = env.get("PYTHONPATH")
             env["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
             if capture_sends:
                 env[SENDS_ENV] = SENDS_DIR
+            if first_content:
+                env[FIRST_CONTENT_ENV] = FIRST_CONTENT_DIR
             if phase_clock:
                 env[PHASE_ENV] = PHASE_LOG
     gpu = by_phase["gpu-profile"]
@@ -157,7 +161,7 @@ def prepare(args):
                       observe_transfers=mover is not None,
                       observe_reader_events=catalog is not None or graph_launch_streams,
                       phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
-                      capture_first_token=capture_first_token)
+                      capture_first_token=capture_first_token, capture_first_content=capture_first_token)
     args.output.mkdir(parents=True, exist_ok=False)
     stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams,
           first_token=capture_first_token)
@@ -165,12 +169,15 @@ def prepare(args):
         (args.output / "profile-window.json").write_bytes(json_bytes(window))
     if catalog is not None:
         (args.output / "kv-reader-symbols.json").write_bytes(json_bytes(catalog))
-    if phase_relative or capture_sends:
+    if phase_relative or capture_sends or capture_first_token:
         parent = Path(__file__).resolve().parent
         phase_bootstrap = args.output / CLIENT_BOOTSTRAP
         phase_bootstrap.mkdir()
         recorder = parent / "glm_agentx_send_capture.py"
         (phase_bootstrap / recorder.name).write_bytes(recorder.read_bytes())
+        if capture_first_token:
+            observer = parent / "glm_agentx_first_content_capture.py"
+            (phase_bootstrap / observer.name).write_bytes(observer.read_bytes())
         (phase_bootstrap / "sitecustomize.py").write_text(f"""import os
 
 http = os.environ.get({SENDS_ENV!r})
@@ -181,6 +188,12 @@ if destination := http or phase:
         install(destination, os.environ['SLURM_JOB_ID'], capture_http=bool(http), phase_mirror=phase if http else None)
     except Exception as error:
         raise SystemExit(f'Could not initialize sealed AgentX capture: {{error}}') from error
+if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
+    try:
+        from glm_agentx_first_content_capture import install as install_first_content
+        install_first_content(first_content, os.environ['SLURM_JOB_ID'])
+    except Exception as error:
+        raise SystemExit(f'Could not initialize sealed AgentX first-content capture: {{error}}') from error
 """)
     if phase_relative:
         controller = parent / "glm_phase_profile_control.py"
@@ -197,7 +210,8 @@ if destination := http or phase:
               "nativeTransferObservations": mover is not None,
               **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
-              **({"firstTokenTracePhase": "host-trace"} if capture_first_token else {}),
+              **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
+                 if capture_first_token else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 

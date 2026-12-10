@@ -16,12 +16,16 @@
       "details": {
         "afterImportCrossings": 0,
         "clientP90Ns": 8816054768,
+        "firstOutputDelayP90Ns": 0,
         "joinedDecodeIntervals": 92178,
         "joinedTokenPaths": 0,
         "offers": 92272,
+        "offersWithFirstOutput": 92272,
+        "offersWithLaterFirstOutput": 0,
         "offersWithModeledAdvance": 0,
         "p90ModelingEarlierEmissionAfterImportNs": 8816054768,
         "p90RemovingJoinedDecodeIntervalsNs": 7895441453,
+        "recordedFirstOutputP90Ns": 8816054768,
         "targetNs": 8110000000
       },
       "reason": "no_joined_first_token_path",
@@ -245,6 +249,7 @@
       "differentToken": "invalid_serving_first_token_evidence",
       "duplicateOffer": "invalid_serving_first_token_evidence",
       "laterToken": "invalid_serving_first_token_evidence",
+      "outputPrecedesFirstContent": "invalid_serving_first_token_evidence",
       "overlappingClockBounds": "invalid_serving_first_token_evidence",
       "unboundClientTtft": "invalid_serving_first_token_evidence"
     },

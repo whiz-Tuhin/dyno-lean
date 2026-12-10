@@ -1,0 +1,87 @@
+"""Run the pinned AgentX record parser on controlled SSE frames with and without the observer."""
+
+import argparse
+import asyncio
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as NS
+
+from dynosim.capture import json_bytes
+from .check_glm_first_token_tap import reconcile_client
+from .glm_agentx_first_content_capture import SOURCE_HASHES, install
+
+
+async def qualify():
+    from aiperf.common.enums import ExportLevel
+    from aiperf.common.models.record_models import RecordContext, RequestRecord, SSEMessage
+    from aiperf.endpoints.openai_chat import ChatEndpoint
+    from aiperf.records.inference_result_parser import InferenceResultParser as Parser
+
+    endpoint = ChatEndpoint(model_endpoint=None)
+    reader = NS(endpoint=endpoint, disable_tokenization=True, _spec_decode_warned=set(),
+                run=NS(cfg=NS(artifacts=NS(export_level=ExportLevel.SUMMARY), endpoint=NS(use_server_token_count=False))),
+                trace_or_debug=lambda *_: None, debug=lambda *_: None)
+    reader._extract_payload_inputs_for_record = Parser._extract_payload_inputs_for_record.__get__(reader)
+    reader.process_valid_record = Parser.process_valid_record.__get__(reader)
+    reader._extract_spec_decode_acceptance = Parser._extract_spec_decode_acceptance
+
+    def frame(delta, timestamp):
+        value = {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta}]}
+        return SSEMessage.parse("data: " + json.dumps(value), timestamp)
+
+    def request(name, *, duplicate=False, payload=True):
+        body = b'{"messages":[{"role":"user","content":"fixture input"}],"stop":["done"]}' if payload else None
+        reasoning = frame({"reasoning_content": "fixture reasoning"}, 180)
+        usage = SSEMessage.parse('data: {"object":"chat.completion.chunk","choices":[],"usage":'
+                                 '{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}', 150)
+        frames = [frame({"role": "assistant"}, 145), usage, reasoning]
+        if duplicate:
+            frames.append(reasoning)
+        frames.append(frame({"content": "fixture output"}, 230))
+        return RequestRecord(request_info=RecordContext.model_construct(x_request_id=name, payload_bytes=body),
+                             model_name="glm-fixture", start_perf_ns=100, end_perf_ns=260, responses=frames)
+
+    stock = await Parser.parse_request_record(reader, request("stock"))
+    with TemporaryDirectory(prefix="dyno-agentx-first-content-") as directory:
+        install(directory, "48819")
+        recorded = await Parser.parse_request_record(reader, request("recorded"))
+        await Parser.parse_request_record(reader, request("two-identical-frames", duplicate=True, payload=False))
+        rows = {row["requestId"]: row for path in Path(directory).glob("*.jsonl") for line in path.read_bytes().splitlines()
+                if (row := json.loads(line))}
+    first = rows["recorded"]
+    ambiguous = rows["two-identical-frames"]
+    if (stock.has_error or stock.responses != recorded.responses or recorded.request.responses is not None or
+            (first["ttftNs"], first["ttfoNs"], first["firstContentKind"]) != (80, 130, "ReasoningResponseData") or
+            first["stopSequences"] != 1 or len(first["chatObjectSha256"]) != 64 or ambiguous["matchingFrames"] != 2 or
+            "bodySha256" in ambiguous or "chatObjectSha256" in ambiguous):
+        raise ValueError("first-content observer did not preserve the native TTFT, TTFO, or frame ambiguity")
+    offers = {request: {"clientTtftNs": 80, "clientTtfoNs": 130} for request in rows}
+    sends = {"recorded": (120, first["bodySha256"])}
+    result = reconcile_client(rows.values(), offers, sends, "48819")
+    if (result["matchedProfile"], result["boundStopShape"], result["withStopSequence"], result["oneMatchingFrame"]) != (2, 1, 1, 1):
+        raise ValueError("the first-content journal did not bind its stop shape to the HTTP body")
+    try:
+        reconcile_client(rows.values(), offers, {"recorded": (120, "0" * 64)}, "48819")
+    except ValueError as error:
+        if "body differs" not in str(error):
+            raise
+    else:
+        raise ValueError("the journal accepted a stop shape from different HTTP bytes")
+    return {"schemaVersion": 1, "kind": "glm-agentx-first-content-qualification", "nativeSourceSha256": SOURCE_HASHES,
+            "nativeParsedResponsesPreserved": True, "usageAndRoleOnlyFramesSkipped": True,
+            "reasoningFirstContentNs": first["ttftNs"], "firstNonReasoningOutputNs": first["ttfoNs"],
+            "wireStopShapeObserved": True, "mismatchedHttpBodyRejected": True,
+            "ambiguousFrameDigestWithheld": True, "missingPayloadDistinguished": True,
+            "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    args.output.write_bytes(json_bytes(asyncio.run(qualify())))
+
+
+if __name__ == "__main__":
+    main()

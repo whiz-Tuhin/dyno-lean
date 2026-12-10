@@ -1382,6 +1382,17 @@ def snapshot(state: Path) -> dict:
                                     "status": "Pinned OpenEngine formatter fixture · a stop sequence held the first chunk until the next update · live GB300 capture pending",
                                     "state": "CHECKED", "collection": "Pinned source fixture and sealed packet",
                                     **recorded_receipt(first_token_tap)})
+        client_content_receipt = "glm-agentx-first-content-qualification.json"
+        client_content = read(campaign_dashboard.RESULTS / client_content_receipt)
+        client_details = origin_verdict.get("details", {})
+        if (client_content.get("nativeParsedResponsesPreserved") is True and
+                client_details.get("offersWithFirstOutput") == client_details.get("offers") and
+                client_details.get("offersWithLaterFirstOutput") == 0):
+            hardware_checks.append({"title": "GLM-5.3 AgentX first content",
+                                    "status": (f"Identical first-content and first-output timestamps on all "
+                                               f"{client_details['offers']:,} archived offers · pinned client observer qualified"),
+                                    "state": "CHECKED", "collection": "Lean archive replay and pinned client fixture",
+                                    **recorded_receipt(client_content_receipt)})
         if glm_probe.get("reason") == "prefill_pool_timing_checked":
             hardware_checks.append({"title": "GLM-5.3 prefill KV trace qualification",
                                     "status": "CPU fixture with pinned pool methods · live GLM trace pending",

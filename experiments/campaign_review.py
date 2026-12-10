@@ -94,7 +94,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-first-token-provenance", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+    "serving": ("glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
                 KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE, KVCR_OUTPUT_ISOLATION,
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
@@ -277,6 +277,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm53-c640-serving-trace-tail.json",
         "glm-c640-first-token-provenance.json",
         "glm-c640-first-token-tap-qualification.json",
+        "glm-agentx-first-content-qualification.json",
         "glm-c640-workspace-engagement.json",
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
@@ -907,6 +908,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("firstTokenTracePhase") == "host-trace":
         summary.update(firstTokenTapFixture=record["firstTokenTapFixture"],
                        firstTokenOverlayManifestSha256=record["firstTokenOverlayManifestSha256"])
+    if record.get("kind") == "glm-agentx-first-content-qualification":
+        summary.update({key: record[key] for key in ("measurementScope", "nativeParsedResponsesPreserved",
+                       "reasoningFirstContentNs", "firstNonReasoningOutputNs", "mismatchedHttpBodyRejected")})
     if record.get("kind") == "glm-nixl-descriptor-drain-qualification":
         summary["scope"] = record["scope"]
         summary["transferDrainCases"] = {

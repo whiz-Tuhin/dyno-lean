@@ -69,6 +69,7 @@ structure FirstTokenPath where
 structure FirstTokenOffer where
   offerId : String
   clientTtftNs : Nat
+  clientTtfoNs : Option Nat := none
   decodeIntervalNs : Option Nat := none
   transfer : Option FirstTokenPath := none
   deriving FromJson
@@ -83,6 +84,7 @@ private def FirstTokenPath.valid (path : FirstTokenPath) (offerId : String) (ttf
 
 def FirstTokenOffer.valid (offer : FirstTokenOffer) : Bool :=
   !offer.offerId.isEmpty && offer.clientTtftNs > 0 &&
+    offer.clientTtfoNs.all (offer.clientTtftNs ≤ ·) &&
     offer.decodeIntervalNs.all (fun interval => 0 < interval && interval ≤ offer.clientTtftNs) &&
     offer.transfer.all (fun path => offer.decodeIntervalNs.isSome && path.valid offer.offerId offer.clientTtftNs)
 
@@ -95,10 +97,16 @@ private def FirstTokenOffer.modeledAdvance (offer : FirstTokenOffer) : Nat :=
 theorem importedTokenAdvanceBound (emitted imported ready interval : Nat) :
     min interval (emitted - max imported ready) ≤ emitted - imported := by omega
 
+/-- Adding the delay from first content to first output preserves the measured first-content time. -/
+theorem firstOutputReconstructed {firstContent firstOutput : Nat} (ordered : firstContent ≤ firstOutput) :
+    firstContent + (firstOutput - firstContent) = firstOutput := by omega
+
 def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) : List (String × Json) :=
   let baseline := offers.map (·.clientTtftNs)
   let joinedInterval := offers.map fun offer => offer.clientTtftNs - offer.decodeIntervalNs.getD 0
   let afterImport := offers.map fun offer => offer.clientTtftNs - offer.modeledAdvance
+  let outputTimes := offers.filterMap (·.clientTtfoNs)
+  let outputDelays := offers.filterMap fun offer => offer.clientTtfoNs.map (· - offer.clientTtftNs)
   [("offers", toJson offers.length),
    ("joinedDecodeIntervals", toJson (offers.countP (·.decodeIntervalNs.isSome))),
    ("joinedTokenPaths", toJson (offers.countP (·.transfer.isSome))),
@@ -108,7 +116,12 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) : List (Stri
    ("p90ModelingEarlierEmissionAfterImportNs", toJson (p90 afterImport)),
    ("targetNs", toJson cutoff),
    ("afterImportCrossings", toJson (offers.countP (fun offer =>
-     offer.clientTtftNs > cutoff && offer.clientTtftNs - offer.modeledAdvance ≤ cutoff)))]
+     offer.clientTtftNs > cutoff && offer.clientTtftNs - offer.modeledAdvance ≤ cutoff)))] ++
+  (if outputTimes.isEmpty then [] else
+    [("offersWithFirstOutput", toJson outputTimes.length),
+     ("offersWithLaterFirstOutput", toJson (outputDelays.countP (· > 0))),
+     ("recordedFirstOutputP90Ns", toJson (p90 outputTimes)),
+     ("firstOutputDelayP90Ns", toJson (p90 outputDelays))])
 
 /-- Removing an observed interval can save at most that interval, with all other times held fixed. -/
 theorem removable (ttft stage : Nat) : ttft - (ttft - stage) ≤ stage := by omega

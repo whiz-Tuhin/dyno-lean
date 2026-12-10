@@ -2,10 +2,14 @@
 
 import argparse
 from collections import Counter, defaultdict
+import json
 from pathlib import Path
 
 from dynosim.capture import json_bytes
+from .audit_glm_c640 import clients
 from .check_glm_prefill_trace import TRACEPARENT, read_events
+from .glm_agentx_first_content_capture import KIND as CLIENT_KIND
+from .glm_fixed_offers import read_journals
 
 
 def percentiles(values):
@@ -15,6 +19,47 @@ def percentiles(values):
 
 def only(rows):
     return rows[0] if len(rows) == 1 else None
+
+
+def reconcile_client(records, offers, sends, job):
+    counts = Counter()
+    kinds = Counter()
+    seen = set()
+    for row in records:
+        request = row["requestId"]
+        if (row["kind"] != CLIENT_KIND or row["jobId"] != job or not isinstance(request, str) or
+                not request or request in seen):
+            raise ValueError("invalid or duplicate AgentX first-content record")
+        seen.add(request)
+        profile = offers.get(request)
+        if profile is None:
+            counts["outsideProfile"] += 1
+            continue
+        if (row["ttftNs"], row["ttfoNs"]) != (profile["clientTtftNs"], profile.get("clientTtfoNs")):
+            raise ValueError("the first-content journal disagrees with the native AgentX profile")
+        counts["matchedProfile"] += 1
+        counts["oneMatchingFrame"] += int(row["matchingFrames"] == 1)
+        kinds[row["firstContentKind"]] += 1
+        stop = row.get("stopSequences")
+        digest = row.get("bodySha256")
+        if digest is None or request not in sends:
+            counts["withoutBoundWireBody"] += 1
+            continue
+        if digest != sends[request][1]:
+            raise ValueError("the parsed AgentX body differs from the body sent by HTTP")
+        if type(stop) is int and stop >= 0:
+            counts["boundStopShape"] += 1
+            counts["withStopSequence"] += int(stop > 0)
+        else:
+            counts["unknownStopShape"] += 1
+    return {"profiledRequests": len(offers), **dict(counts), "contentKinds": dict(kinds)}
+
+
+def read_content_journal(directory):
+    for path in sorted(directory.glob("*.jsonl")):
+        with path.open("rb") as stream:
+            for line in stream:
+                yield json.loads(line)
 
 
 def summarize(events, job):
@@ -96,8 +141,19 @@ def main():
     parser.add_argument("--job", required=True)
     parser.add_argument("--log", type=Path, action="append", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--client-profile", type=Path, help="native AgentX profile ZIP for the host-trace run")
+    parser.add_argument("--client-content", type=Path, help="first-content journal directory")
+    parser.add_argument("--client-sends", type=Path, help="HTTP body journal directory")
     args = parser.parse_args()
-    args.output.write_bytes(json_bytes(summarize(read_events(args.log), args.job)))
+    record = summarize(read_events(args.log), args.job)
+    client = (args.client_profile, args.client_content, args.client_sends)
+    if any(client):
+        if not all(client):
+            parser.error("client reconciliation requires the profile, first-content and HTTP send journals")
+        offers, _ = clients(args.client_profile, include_first_output=True)
+        sends, _ = read_journals(args.client_sends, args.job)
+        record["clientContent"] = reconcile_client(read_content_journal(args.client_content), offers, sends, args.job)
+    args.output.write_bytes(json_bytes(record))
 
 
 if __name__ == "__main__":

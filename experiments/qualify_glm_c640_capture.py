@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from dynosim.capture import json_bytes
+from .glm_agentx_first_content_capture import DIRECTORY as FIRST_CONTENT_DIR
 from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
@@ -107,10 +108,14 @@ def qualify(packet, baseline_path, *, source=None):
     graph_streams = manifest.get("graphLaunchStreamMarkers", False)
     capture_sends = "httpSendJournal" in manifest
     capture_first_token = manifest.get("firstTokenTracePhase") == "host-trace"
+    capture_first_content = "firstContentJournal" in manifest
     if has_catalog and not observe_transfers:
         raise ValueError("the reader catalog requires transfer observations")
     if capture_sends and manifest["httpSendJournal"] != SENDS_DIR:
         raise ValueError("the recorded HTTP journal directory differs from the capture recipe")
+    if capture_first_content and (not capture_first_token or manifest["firstContentJournal"] != FIRST_CONTENT_DIR or
+                                  f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py" not in manifest["fileSha256"]):
+        raise ValueError("the first-content journal requires its sealed observer and the host first-token trace")
     if (phase_relative or capture_sends) and not {
         f"{CLIENT_BOOTSTRAP}/sitecustomize.py", f"{CLIENT_BOOTSTRAP}/glm_agentx_send_capture.py",
     } <= manifest["fileSha256"].keys():
@@ -127,7 +132,7 @@ def qualify(packet, baseline_path, *, source=None):
     expected = recipes(baseline, PurePosixPath(manifest["mountedPacket"]), delay, duration, tail,
                        observe_transfers=observe_transfers, observe_reader_events=has_catalog or graph_streams,
                        phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends,
-                       capture_first_token=capture_first_token)
+                       capture_first_token=capture_first_token, capture_first_content=capture_first_content)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -143,7 +148,8 @@ def qualify(packet, baseline_path, *, source=None):
             raise ValueError("first-token qualification requires the pinned streaming source tree")
         first_token_check = {"firstTokenTracePhase": "host-trace", "firstTokenTapFixture": tap_fixture(packet, source),
                              "firstTokenOverlayManifestSha256": manifest["fileSha256"]["overlay/manifest.json"],
-                             "firstTokenDependencySha256": FIRST_TOKEN_DEPENDENCIES}
+                             "firstTokenDependencySha256": FIRST_TOKEN_DEPENDENCIES,
+                             **({"firstContentJournal": FIRST_CONTENT_DIR} if capture_first_content else {})}
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],

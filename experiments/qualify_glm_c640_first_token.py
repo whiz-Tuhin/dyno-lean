@@ -129,6 +129,11 @@ def verify_replay(lean):
     if partial["p90ModelingEarlierEmissionAfterImportNs"] != 100 or partial["offersWithModeledAdvance"] != 1:
         raise ValueError("replay assigned a reduction to an unobserved path")
     controls["duplicateOffer"] = audit.check(lean, {**payload, "offers": [row, row]}, "rejected", command=CHECK)["reason"]
+    controls["outputPrecedesFirstContent"] = audit.check(
+        lean, {**payload, "offers": [{**row, "clientTtfoNs": 99}]}, "rejected", command=CHECK)["reason"]
+    later = audit.check(lean, {**payload, "offers": [{**row, "clientTtfoNs": 113}]}, "accepted", command=CHECK)["details"]
+    if later["firstOutputDelayP90Ns"] != 13 or later["offersWithLaterFirstOutput"] != 1:
+        raise ValueError("replay did not preserve the paired delay from first content to first output")
     return {"leanVerdict": verdict, "rejectionControls": controls, "unobservedOfferRetained": True}
 
 
@@ -144,13 +149,14 @@ def archive_replay(archive, lean, reference):
             reference["runSourceRevision"], reference["image"], reference["recipeFingerprint"]):
         raise ValueError("c640 job identity differs from the checked archive")
     fields = defaultdict(set)
-    outcomes, phases = audit.clients(paths["client"], fields=fields)
+    outcomes, phases = audit.clients(paths["client"], fields=fields, include_first_output=True)
     groups, spans = audit.traces(paths["trace"], outcomes, fields=fields)
     coverage, _ = audit.correlate(groups, outcomes, {})
     del groups
     if coverage != reference["clientJoinCoverage"] or spans != reference["traceSpanCounts"]:
         raise ValueError("first-token replay did not preserve the original archive join")
     rows = [{"offerId": offer_id, "clientTtftNs": row["clientTtftNs"],
+             "clientTtfoNs": row.get("clientTtfoNs"),
              "decodeIntervalNs": row["stages"]["decodeGenerateNs"] if row["stages"] is not None else None}
             for offer_id, row in outcomes.items()]
     verdict = audit.check(lean, dict(schemaVersion=1, kind="serving-first-token", targetNs=TARGET_NS, offers=rows),
