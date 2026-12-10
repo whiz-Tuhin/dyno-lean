@@ -74,6 +74,7 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
                 "PYTHONPATH": f"{prefill_path}:{prior}" if prior else prefill_path,
                 "DYNO_LEAN_PREFILL_REUSE_SCOPE": PREFILL_SCOPE, "DYNO_LEAN_PREFILL_STAGE_TIMING": "1",
                 "DYNO_LEAN_PREFILL_WINDOW": "1", "DYNO_LEAN_PREFILL_STORE_LOAD_TIMING": "1",
+                "DYNO_LEAN_PREFILL_PREFIX_FORWARD": "1",
                 "DYNO_LEAN_KIMI_PREFILL_OVERLAY": str(PACKET_MOUNT / "prefill-overlay"),
             })
         recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
@@ -93,7 +94,7 @@ def write_bootstrap(path, source_name, startup):
 def prepare(source, output, duration_seconds, burst_offset_us, launch=None):
     if duration_seconds < 120 or not 0 <= burst_offset_us <= (duration_seconds - 120) * 1_000_000:
         raise ValueError("the profiling phase must contain the full predeclared 120-second burst window")
-    overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True)
+    overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True, prefix_forward=True)
     client_startup = f"""import os
 
 if destination := os.environ.get({SENDS_ENV!r}):
@@ -127,6 +128,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
              for path in sorted(output.rglob("*")) if path.is_file()}
     manifest = {"schemaVersion": 1, "kind": KIND + "-capture-packet", "engineRevision": overlay["engineRevision"],
                 "clientVersion": HARNESS_VERSION, "prefixReplayDecision": overlay["prefixReplayDecision"],
+                "prefixForward": overlay["prefixForward"],
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
     if launch:
         manifest.update(reference)

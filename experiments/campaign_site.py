@@ -2170,6 +2170,15 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{decisions['schedulerDecisions']} native decisions checked · cache window replay, "
                                            "restored windows, failed reads and last-token sampling distinguished"),
                                 **recorded_receipt(prefix_replay_receipt)})
+    prefix_forward_receipt = "kimi-agentx-prefix-forward-fixture.json"
+    prefix_forward = read(campaign_dashboard.RESULTS / prefix_forward_receipt)
+    if (prefix_forward.get("nativeOutputsPreserved") and prefix_forward.get("incompleteRankStayedIncomplete")
+            and prefix_forward.get("wrongPositionBatchRankAndClockRejected")
+            and set(prefix_forward.get("verifiedModes", {})) == {"eager", "piecewise", "full"}):
+        hardware_checks.append({"title": "Kimi AgentX prefill batch and stream evidence", "state": "CHECKED",
+                                "collection": "Pinned model-runner code with scripted CUDA events",
+                                "status": "Eager and both graph paths checked · missing rank stays incomplete · live device evidence pending",
+                                **recorded_receipt(prefix_forward_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

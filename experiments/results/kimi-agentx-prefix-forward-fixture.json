@@ -1,0 +1,29 @@
+{
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "incompleteRankStayedIncomplete": true,
+  "kind": "kimi-agentx-prefix-forward-fixture",
+  "nativeOutputsPreserved": true,
+  "schemaVersion": 1,
+  "scope": "Pinned model-runner call sites and scheduler decision with scripted CUDA events",
+  "verifiedModes": {
+    "eager": {
+      "allEightRanksCompleted": 1,
+      "allRankFirstBatchPrefixOverlapTokens": 6,
+      "checkedAttempts": 1,
+      "missingRankEvidence": 0
+    },
+    "full": {
+      "allEightRanksCompleted": 1,
+      "allRankFirstBatchPrefixOverlapTokens": 6,
+      "checkedAttempts": 1,
+      "missingRankEvidence": 0
+    },
+    "piecewise": {
+      "allEightRanksCompleted": 1,
+      "allRankFirstBatchPrefixOverlapTokens": 6,
+      "checkedAttempts": 1,
+      "missingRankEvidence": 0
+    }
+  },
+  "wrongPositionBatchRankAndClockRejected": true
+}

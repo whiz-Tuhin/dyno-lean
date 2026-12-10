@@ -50,7 +50,7 @@ def registry(layout):
     return source
 
 
-def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=None):
+def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=None, prefix_forwards=None):
     expected = {}
     rows = {}
     for offer, trace in frontend.items():
@@ -99,6 +99,8 @@ def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=
                                        "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
             if "prefixReplay" in event:
                 rows[request]["native"]["prefixReplay"] = event["prefixReplay"]
+                if prefix_forwards is not None:
+                    rows[request]["native"]["prefixForward"] = prefix_forwards.get((*key, event["attemptId"]), [])
             if store_capture is not None:
                 rows[request]["native"]["storeTransfers"] = store_capture(event)
             if prefill_arrivals is not None:

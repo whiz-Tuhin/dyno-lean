@@ -1,7 +1,7 @@
 """Check a live AgentX stock prefill window against the independent HTTP attempt ledger."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -14,10 +14,24 @@ from .check_prefill_reuse_shadow import join, registry
 from .glm_agentx_send_capture import ATTEMPT_KIND, ATTEMPTS_DIR, HARNESS_VERSION
 from .glm_fixed_offers import PHASES, read_journals
 from .kimi_agentx_single_prefill import layout_from_worker_log
-from .kimi_store_load_join import capture_join, worker_registry
+from .kimi_store_load_join import capture_join, records, worker_registry
+from .vllm_prefill_reuse_shadow import PREFIX_FORWARD_MARKER
 
 
 KIND = "kimi-agentx-stock-prefill"
+PREFIX_FIELDS = ("tpRank", "dcpRank", "pid", "clock", "batchDigest", "mode", "firstScheduledPosition",
+                 "scheduledTokens", "batchTokens", "hostIssueNs", "streamStartEnqueuedNs",
+                 "streamStartSeenNs", "streamEndSeenNs")
+
+
+def prefix_forward_rows(logs, registration):
+    by_attempt = defaultdict(list)
+    for row in records(logs, PREFIX_FORWARD_MARKER):
+        key = row["scope"], row["dpRank"]
+        if type(key[1]) is not int or key not in registration:
+            raise ValueError("prefix forward came from outside the registered prefill group")
+        by_attempt[(*key, row["attemptId"])].append({name: row[name] for name in PREFIX_FIELDS})
+    return {attempt: sorted(ranks, key=lambda rank: rank["tpRank"]) for attempt, ranks in by_attempt.items()}
 
 
 def load_window(path, expected_sha, summary):
@@ -132,7 +146,9 @@ def frontend_rows(raw, offered):
 
 
 def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, frontend_path, native_paths,
-           topology_path, lean, *, registration_log=None, store_topology=None, store_logs=()):
+           topology_path, lean, *, registration_log=None, store_topology=None, store_logs=(), prefix_forward_logs=()):
+    if prefix_forward_logs and registration_log is None:
+        raise ValueError("prefix forward evidence requires the independent TP8/DCP8 prefill leader registration")
     summary = json.loads(summary_path.read_bytes())
     plan = load_window(plan_path, plan_sha, summary)
     attempts, origins, attempt_digests = load_attempts(journals, job)
@@ -178,8 +194,13 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
                                      [path.read_bytes() for path in store_logs], native)
         sources.update(storeTopologySha256=file_sha256(store_topology),
                        storeLogSha256=[file_sha256(path) for path in store_logs])
+    forward_rows = None
+    if prefix_forward_logs:
+        raw_logs = [path.read_bytes() for path in prefix_forward_logs]
+        forward_rows = prefix_forward_rows(raw_logs, layout)
+        sources["prefixForwardLogSha256"] = [sha256(raw) for raw in raw_logs]
     joined, _ = join(complete, b"", native, layout, store_capture,
-                     {request: planned[request][0] for request in complete})
+                     {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows)
     rows = {row["offerId"]: row for row in joined}
     for request, trace in complete.items():
         ttft = trace.get("ttft_ms")
@@ -210,20 +231,23 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     placement = parser.add_mutually_exclusive_group(required=True)
     placement.add_argument("--topology", type=Path)
-    placement.add_argument("--prefill-registration-log", type=Path, help="the pinned 1P3D prefill leader log")
+    placement.add_argument("--prefill-registration-log", type=Path, help="the pinned TP8/DCP8 prefill leader log")
     parser.add_argument("--plan-sha256", required=True)
     parser.add_argument("--job", required=True)
     parser.add_argument("--native-log", type=Path, action="append", default=[])
     parser.add_argument("--store-worker-topology", type=Path)
     parser.add_argument("--store-worker-log", type=Path, action="append", default=[])
+    parser.add_argument("--prefix-forward-log", type=Path, action="append", default=[])
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     if args.store_worker_log and not args.store_worker_topology:
         parser.error("--store-worker-log requires --store-worker-topology")
+    if args.prefix_forward_log and not args.prefill_registration_log:
+        parser.error("--prefix-forward-log requires --prefill-registration-log")
     result = verify(args.plan, args.plan_sha256, args.job, args.journals, args.profile, args.summary, args.frontend_trace,
                     args.native_log, args.topology, args.lean, registration_log=args.prefill_registration_log,
                     store_topology=args.store_worker_topology,
-                    store_logs=args.store_worker_log)
+                    store_logs=args.store_worker_log, prefix_forward_logs=args.prefix_forward_log)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 

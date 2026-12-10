@@ -24,6 +24,7 @@ AGENTX_REVISION = "dbbc9e310d9b1bf6f9499bc27136686245acc7c7"
 AGENTX_SCHEDULER_SHA256 = "78634984c4feac96c7fa6141edac420e34b635112a156420f057f6e47aedc369"
 STORE_WORKER = f"{mooncake.STORE_PATH}/worker.py"
 AGENTX_STORE_WORKER_SHA256 = "224ec2363a386c18fac2941d49f046f61548964282a43bc1f5e1d2556d865723"
+AGENTX_MODEL_RUNNER_SHA256 = "98a68f1691fb593ed47275a31b7a7db425c5e427cf8bac9d0f5f6d1a0d4b3caa"
 
 
 def agentx_store_edits():
@@ -57,13 +58,15 @@ def agentx_store_edits():
 
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
-          destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False):
+          destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False, prefix_forward=False):
+    if prefix_forward and not agentx_stock:
+        raise ValueError("prefix forward observation requires the pinned AgentX engine")
     if agentx_stock:
         if queue_gates or causal_store_clocks or destination or device_forward:
             raise ValueError("the AgentX stock pin supports scheduler timing, prefill endpoints and worker GETs")
         prefill_window = True
     destination = destination or device_forward
-    store_load_timing = store_load_timing or causal_store_clocks or destination
+    store_load_timing = store_load_timing or causal_store_clocks or destination or prefix_forward
     stage_timing = stage_timing or queue_gates or store_load_timing or prefill_window
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
     files = {PROBE: probe}
@@ -289,6 +292,10 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "        if prefill_shadow.CAPTURE_DEVICE_FORWARD:\n"
              "            prefill_shadow.poll_store_forward(self)\n        if current_platform")),
         )
+    if prefix_forward:
+        sources[MODEL_RUNNER] = AGENTX_MODEL_RUNNER_SHA256
+        files[NATIVE_EVENTS] = Path(__file__).with_name("vllm_ranked_forward_events.py").read_bytes()
+        edits[MODEL_RUNNER] = agentx_prefix_forward_edits(imports)
     for name, digest in sources.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
@@ -318,8 +325,36 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["prefillWindow"] = True
     if agentx_stock:
         manifest["prefixReplayDecision"] = True
+    if prefix_forward:
+        manifest["prefixForward"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def agentx_prefix_forward_edits(imports):
+    initialize = "            self.kv_connector = get_kv_connector(self.vllm_config, kv_caches_dict)\n"
+    poll = "        if not dummy_run:\n            self.draft_tokens_handler.begin_step(scheduler_output)\n"
+    drain = "        torch.accelerator.synchronize()\n        if current_platform.is_rocm():\n"
+    edits = [
+        (imports, imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n"),
+        (initialize, initialize + "            if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
+                     "                prefill_shadow.setup_prefix_forward(self)\n"),
+        (poll, "        if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
+               "            prefill_shadow.poll_prefix_forward(self)\n" + poll),
+        (drain, drain.replace("        if current_platform", "        if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
+                             "            prefill_shadow.poll_prefix_forward(self)\n        if current_platform")),
+    ]
+    for mode, spaces, call in (
+        ("full", " " * 12, "model_output = self.cudagraph_manager.run_fullgraph(batch_desc)\n"),
+        ("piecewise", " " * 20, "model_output = self.cudagraph_manager.run_pw_graph(\n"
+                              "                        self.model, model_inputs\n                    )\n"),
+        ("eager", " " * 20, "model_output = self.model(**model_inputs)\n"),
+    ):
+        original = spaces + call
+        edits.append((original, spaces + "with prefill_shadow.prefix_forward_region(\n"
+                      + spaces + f"    self, input_batch, scheduler_output, {mode!r}, dummy_run\n"
+                      + spaces + "):\n" + indent(original, "    ")))
+    return tuple(edits)
 
 
 def main():
@@ -334,9 +369,11 @@ def main():
     parser.add_argument("--device-forward", action="store_true", help="include bounded CUDA stream checkpoints")
     parser.add_argument("--prefill-window", action="store_true", help="include the native first prefill result marker")
     parser.add_argument("--agentx-stock", action="store_true", help="stage the scheduler-only window on the pinned GB300 AgentX engine")
+    parser.add_argument("--prefix-forward", action="store_true", help="include first prefill batch and CUDA stream evidence")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
-          args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window, agentx_stock=args.agentx_stock)
+          args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window,
+          agentx_stock=args.agentx_stock, prefix_forward=args.prefix_forward)
 
 
 if __name__ == "__main__":

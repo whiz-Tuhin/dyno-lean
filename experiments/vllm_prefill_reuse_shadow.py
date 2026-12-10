@@ -22,10 +22,12 @@ CAPTURE_STORE_LOADS = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_STORE
 CAPTURE_DESTINATION = CAPTURE_STORE_LOADS and os.environ.get("DYNO_LEAN_PREFILL_DESTINATION") == "1"
 CAPTURE_DEVICE_FORWARD = CAPTURE_DESTINATION and os.environ.get("DYNO_LEAN_PREFILL_DEVICE_FORWARD") == "1"
 CAPTURE_PREFILL_WINDOW = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_WINDOW") == "1"
+CAPTURE_PREFIX_FORWARD = CAPTURE_PREFILL_WINDOW and os.environ.get("DYNO_LEAN_PREFILL_PREFIX_FORWARD") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 PREFILL_RESULT_MARKER = "DYNO_LEAN_PREFILL_RESULT "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
+PREFIX_FORWARD_MARKER = "DYNO_LEAN_PREFILL_PREFIX_FORWARD "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
@@ -219,6 +221,57 @@ def store_forward_region(runner, input_batch, output, mode, dummy_run):
         stream = runner.dyno_lean_store_cuda.current_stream(runner.device)
         return capture.forward(mode, stream, dispatch)
     return nullcontext()
+
+
+def setup_prefix_forward(runner):
+    from torch import cuda
+    from vllm.distributed.parallel_state import get_tp_group
+    from .vllm_ranked_forward_events import ForwardCompletionBounds
+
+    config = runner.parallel_config
+    clock = clock_domain()
+    if (runner.use_pp or runner.pcp_manager is not None or config.data_parallel_size != 1
+            or config.tensor_parallel_size != 8 or runner.dcp_size != 8 or clock is None):
+        return
+    stream = cuda.current_stream(runner.device)
+    runner.dyno_lean_prefix_cuda = cuda
+    runner.dyno_lean_prefix_coordinates = {"dpRank": config.data_parallel_index,
+                                           "tpRank": get_tp_group().rank_in_group,
+                                           "dcpRank": runner.dcp_rank, "clock": clock, "pid": os.getpid()}
+    runner.dyno_lean_prefix_capture = ForwardCompletionBounds(cuda, stream, _DEVICE_BATCH_CAPACITY)
+
+
+def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
+    capture = getattr(runner, "dyno_lean_prefix_capture", None)
+    if (not CAPTURE_PREFIX_FORWARD or not capture or dummy_run or batch.is_padding
+            or not scheduler_output.scheduled_new_reqs or scheduler_output.scheduled_spec_decode_tokens):
+        return nullcontext()
+    if not (len(batch.req_ids) == len(batch.num_computed_tokens_np)
+            == len(batch.num_scheduled_tokens) == len(batch.is_prefilling_np)):
+        return nullcontext()
+    rows = [(attempt, int(start), int(tokens), bool(prefilling)) for attempt, start, tokens, prefilling in zip(
+        batch.req_ids, batch.num_computed_tokens_np, batch.num_scheduled_tokens, batch.is_prefilling_np, strict=True)]
+    if int(batch.num_tokens) != sum(tokens for _, _, tokens, _ in rows):
+        return nullcontext()
+    admitted = {entry.req_id for entry in scheduler_output.scheduled_new_reqs}
+    batch_digest = slots_digest(rows)
+    issue = monotonic_ns()
+    dispatch = [{"schemaVersion": 1, "scope": SCOPE, **runner.dyno_lean_prefix_coordinates,
+                 "attemptId": attempt, "firstScheduledPosition": start, "scheduledTokens": tokens,
+                 "batchTokens": int(batch.num_tokens), "batchDigest": batch_digest,
+                 "mode": mode, "hostIssueNs": issue}
+                for attempt, start, tokens, prefilling in rows if attempt in admitted and prefilling and tokens > 0]
+    if not dispatch:
+        return nullcontext()
+    stream = runner.dyno_lean_prefix_cuda.current_stream(runner.device)
+    return capture.forward(mode, stream, dispatch)
+
+
+def poll_prefix_forward(runner):
+    if capture := getattr(runner, "dyno_lean_prefix_capture", None):
+        for dispatch, bounds in capture.poll():
+            for member in dispatch:
+                LOGGER.info("%s%s", PREFIX_FORWARD_MARKER, json.dumps({**member, **bounds}, separators=(",", ":")))
 
 
 class PrefillTiming:

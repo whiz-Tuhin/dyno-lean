@@ -321,6 +321,38 @@ theorem PrefixReplayDecision.overlapBound (d : PrefixReplayDecision) :
     d.overlapTokens ≤ d.scheduledTokens ∧ d.overlapTokens ≤ d.hitTokens - d.firstScheduledPosition := by
   exact ⟨Nat.min_le_left _ _, Nat.min_le_right _ _⟩
 
+structure PrefixForwardRank where
+  tpRank : Nat
+  dcpRank : Nat
+  pid : Nat
+  clock : String
+  batchDigest : String
+  mode : String
+  firstScheduledPosition : Nat
+  scheduledTokens : Nat
+  batchTokens : Nat
+  hostIssueNs : Nat
+  streamStartEnqueuedNs : Nat
+  streamStartSeenNs : Nat
+  streamEndSeenNs : Nat
+  deriving FromJson
+
+private def PrefixForwardRank.valid (rank : PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
+  rank.tpRank < 8 && rank.dcpRank < 8 && 0 < rank.pid &&
+    RouteCalibration.isDigest rank.clock && RouteCalibration.isDigest rank.batchDigest &&
+    (rank.mode == "eager" || rank.mode == "piecewise" || rank.mode == "full") &&
+    rank.firstScheduledPosition == decision.firstScheduledPosition &&
+    rank.scheduledTokens == decision.scheduledTokens && rank.scheduledTokens ≤ rank.batchTokens &&
+    rank.hostIssueNs ≤ rank.streamStartEnqueuedNs && rank.streamStartEnqueuedNs ≤ rank.streamStartSeenNs &&
+    rank.streamStartSeenNs ≤ rank.streamEndSeenNs
+
+private def prefixForwardValid (ranks : List PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
+  (Std.HashSet.ofList (ranks.map (·.tpRank))).size == ranks.length &&
+    (Std.HashSet.ofList (ranks.map (·.dcpRank))).size == ranks.length &&
+    ranks.all (·.valid decision) &&
+    ranks.head?.all (fun first => ranks.all (fun rank =>
+      rank.batchDigest == first.batchDigest && rank.batchTokens == first.batchTokens && rank.mode == first.mode))
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat
@@ -328,6 +360,7 @@ structure NativeReuse where
   timing : Option StageTiming
   storeTransfers : Option StoreTransfers
   prefixReplay : Option PrefixReplayDecision
+  prefixForward : Option (List PrefixForwardRank)
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
@@ -384,6 +417,7 @@ def Row.valid (row : Row) : Bool :=
       row.native.all (fun native =>
         native.total ≤ promptTokens && native.storeLookup.all (·.valid promptTokens) &&
         native.prefixReplay.all (·.valid promptTokens) &&
+        native.prefixForward.all (fun ranks => native.prefixReplay.any (prefixForwardValid ranks)) &&
         native.timing.all StageTiming.valid &&
         native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
       match row.routerSelectedTokens, row.routerBestTokens with
@@ -704,6 +738,16 @@ private def prefixReplaySummary (natives : List NativeReuse) : List (String × J
       ("failedRemoteLoad", toJson (records.countP (·.loadFailed))),
       ("firstBatchPrefixOverlapTokens", toJson ((records.map (·.overlapTokens)).sum))])]
 
+private def prefixForwardSummary (natives : List NativeReuse) : List (String × Json) :=
+  let checked := natives.filter (·.prefixForward.isSome)
+  let allRanks := checked.filter (fun native => native.prefixForward.any (·.length == 8))
+  if checked.isEmpty then [] else
+    [("prefixForward", Json.mkObj [
+      ("checkedAttempts", toJson checked.length), ("allEightRanksCompleted", toJson allRanks.length),
+      ("missingRankEvidence", toJson (checked.length - allRanks.length)),
+      ("allRankFirstBatchPrefixOverlapTokens",
+        toJson ((allRanks.filterMap (·.prefixReplay)).map (·.overlapTokens)).sum)])]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
   let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
@@ -753,6 +797,7 @@ def summarize (rows : List Row) (profiling : Option StockProfilingWindow := none
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
        native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
-    prefixReplaySummary natives ++ causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
+    prefixReplaySummary natives ++ prefixForwardSummary natives ++
+    causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
 
 end DynamoVerification.PrefillReuseShadow

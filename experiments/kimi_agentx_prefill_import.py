@@ -11,6 +11,8 @@ import sys
 
 ENGINE_REVISION = "dbbc9e310d9b1bf6f9499bc27136686245acc7c7"
 OBSERVER = "vllm/v1/dyno_lean_prefill_reuse_shadow.py"
+MODEL_RUNNER = "vllm/v1/worker/gpu/model_runner.py"
+FORWARD_EVENTS = "vllm/v1/vllm_ranked_forward_events.py"
 ORIGINALS = frozenset((
     "vllm/v1/request.py",
     "vllm/v1/core/sched/scheduler.py",
@@ -48,9 +50,11 @@ def install(overlay):
     overlay = Path(overlay)
     metadata = json.loads((overlay / "prefill-reuse-manifest.json").read_bytes())
     originals, staged = metadata["sourceSha256"], metadata["overlaySha256"]
-    if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != ORIGINALS
-            or staged.keys() != ORIGINALS | {OBSERVER}):
-        raise ValueError("expected the pinned AgentX scheduler and Mooncake prefill overlay")
+    expected_originals = ORIGINALS | {MODEL_RUNNER} if metadata.get("prefixForward") else ORIGINALS
+    expected_modules = {OBSERVER, FORWARD_EVENTS} if metadata.get("prefixForward") else {OBSERVER}
+    if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != expected_originals
+            or staged.keys() != expected_originals | expected_modules):
+        raise ValueError("expected the pinned AgentX prefill overlay")
     vllm = PathFinder.find_spec("vllm")
     if vllm is None or not vllm.submodule_search_locations or len(vllm.submodule_search_locations) != 1:
         raise ValueError("expected one vLLM package in the prefill process")
