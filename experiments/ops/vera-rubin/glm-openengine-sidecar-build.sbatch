@@ -25,23 +25,27 @@ tar -xzf /input/cargo-registry.tar.gz -C cargo
 tar -xzf /input/protoc.crate -C protoc --strip-components=1
 unzip -q /input/cmake.whl -d cmake
 chmod 700 protoc/bin/protoc cmake/cmake/data/bin/cmake
+rust_tools=/usr/local/rustup/toolchains/1.96.1-aarch64-unknown-linux-gnu/bin
+test -x "$rust_tools/rustc"
+test -x "$rust_tools/cargo"
 export CARGO_HOME=/output/cargo CARGO_TARGET_DIR=/output/target CARGO_NET_OFFLINE=true
 export PROTOC=/output/protoc/bin/protoc PROTOC_INCLUDE=/output/protoc/include
 export CMAKE=/output/cmake/cmake/data/bin/cmake
 export CARGO_BUILD_JOBS="${SLURM_CPUS_PER_TASK:?}" CARGO_PROFILE_RELEASE_LTO=false
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 CARGO_PROFILE_RELEASE_STRIP=symbols
-export PATH="/output/cmake/cmake/data/bin:$PATH"
-rustc --version > artifacts/toolchain.txt
+export RUSTC="$rust_tools/rustc"
+export PATH="$rust_tools:/output/cmake/cmake/data/bin:$PATH"
+"$RUSTC" --version > artifacts/toolchain.txt
 grep -E '^rustc 1\.96\.1 ' artifacts/toolchain.txt
 "$PROTOC" --version >> artifacts/toolchain.txt
 "$CMAKE" --version | head -1 >> artifacts/toolchain.txt
 cd source
 printf '%s  lib/backends/trtllm/src/client.rs\n' "$(cat /input/stock-client.sha256)" | sha256sum --strict -c -
-cargo build --release --locked --offline --no-default-features -p dynamo-trtllm-sidecar --bin dynamo-trtllm-sidecar
+"$rust_tools/cargo" build --release --locked --offline --no-default-features -p dynamo-trtllm-sidecar --bin dynamo-trtllm-sidecar
 cp /output/target/release/dynamo-trtllm-sidecar /output/artifacts/stock
 patch --batch --forward -p1 < /input/candidate.patch
 printf '%s  lib/backends/trtllm/src/client.rs\n' "$(cat /input/candidate-client.sha256)" | sha256sum --strict -c -
-cargo build --release --locked --offline --no-default-features -p dynamo-trtllm-sidecar --bin dynamo-trtllm-sidecar
+"$rust_tools/cargo" build --release --locked --offline --no-default-features -p dynamo-trtllm-sidecar --bin dynamo-trtllm-sidecar
 cp /output/target/release/dynamo-trtllm-sidecar /output/artifacts/candidate
 cd /output/artifacts
 for arm in stock candidate; do

@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import sys
 import time
@@ -22,6 +23,8 @@ FROZEN_BODY = {"model": MODEL_NAME, "messages": [{"role": "user", "content": "Na
                "temperature": 0, "seed": 37, "stream": True, "max_tokens": 8}
 ARMS = ("warmup", "stock-before", "diagnostic", "stock-after")
 TRACE_FILES = ("native-spans.jsonl", "first-token-events.log")
+SIDECAR_ARMS = ("stock", "candidate")
+PAIR_KIND = "glm-rubin-model-token-pair"
 
 
 def launch_commands(stage, ports, role, sidecar_binary=None):
@@ -112,24 +115,27 @@ def start_collector(stack, stage, output, env, port):
             "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{port}", "OTEL_BSP_SCHEDULE_DELAY": "250"}
 
 
-def run(stage, output, *, capture_traces=False):
+def run(stage, output, *, capture_traces=False, sidecar_binary=None):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
     discovery = output / "discovery"
     discovery.mkdir()
+    cache = output / "cache"
+    cache.mkdir(exist_ok=True)
     env = {name: value for name, value in os.environ.items() if not name.startswith(("DYN_", "OTEL_"))}
     env.update(DYN_EVENT_PLANE="zmq", DYN_HOST_IP="127.0.0.1", DYN_EVENT_PLANE_HOST="127.0.0.1",
                DYN_TCP_RPC_HOST="127.0.0.1", DYN_TCP_RESPONSE_STREAM_HOST="127.0.0.1", DYN_FILE_KV=str(discovery),
                DYN_LOG="info", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", NCCL_SOCKET_IFNAME="lo",
-               UCX_TLS="cuda_ipc,cuda_copy,sm,self,tcp", TLLM_LOG_LEVEL="INFO", OMP_NUM_THREADS="8")
+               UCX_TLS="cuda_ipc,cuda_copy,sm,self,tcp", TLLM_LOG_LEVEL="INFO", OMP_NUM_THREADS="8",
+               XDG_CACHE_HOME=str(cache))
     engine_env = dict(env, PYTHONPATH=f"{stage}/overlay-packet/bootstrap:{env['PYTHONPATH']}",
                       DYNO_LEAN_GLM_FIRST_TOKEN="1", DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1",
                       DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640")
     ports = {service: free_port() for service in ("prefill", "decode", "frontend", "prefill-metrics", "decode-metrics", "otel")}
     if len(set(ports.values())) != len(ports):
         raise RuntimeError("selected duplicate local ports")
-    sidecar_binary = stage / "dynamo-trtllm-sidecar"
+    sidecar_binary = sidecar_binary or stage / "dynamo-trtllm-sidecar"
     sidecar_digest = None
     if sidecar_binary.is_file():
         with sidecar_binary.open("rb") as binary:
@@ -171,6 +177,26 @@ def run(stage, output, *, capture_traces=False):
             for event in read_events(logs):
                 journal.write(MARKER + json.dumps(event, separators=(",", ":"), allow_nan=False) + "\n")
         record["traceArtifacts"] = {name: sha256((output / name).read_bytes()).hexdigest() for name in TRACE_FILES}
+    (output / "capture.json").write_bytes(json_bytes(record))
+
+
+def run_pair(stage, output):
+    identity = json.loads((stage / "sidecar-pair.json").read_bytes())
+    digests = identity["binariesSha256"]
+    if (not re.fullmatch(r"[0-9]+", identity["buildJobId"]) or set(digests) != set(SIDECAR_ARMS)
+            or len(set(digests.values())) != len(SIDECAR_ARMS)):
+        raise ValueError("the matched run requires two distinct sidecars from one verified build")
+    for arm in SIDECAR_ARMS:
+        binary = stage / "sidecars" / arm
+        with binary.open("rb") as stream:
+            if not os.access(binary, os.X_OK) or file_digest(stream, "sha256").hexdigest() != digests[arm]:
+                raise ValueError(f"the staged {arm} sidecar differs from the verified build")
+    for arm in SIDECAR_ARMS:
+        directory = output / arm
+        directory.mkdir(mode=0o700)
+        run(stage, directory, capture_traces=True, sidecar_binary=stage / "sidecars" / arm)
+    record = {"schemaVersion": 1, "kind": PAIR_KIND, "slurmJobId": os.environ["SLURM_JOB_ID"],
+              "sidecarPair": identity, "order": list(SIDECAR_ARMS)}
     (output / "capture.json").write_bytes(json_bytes(record))
 
 
@@ -252,6 +278,30 @@ def qualify_capture(directory):
     return result
 
 
+def qualify_pair(directory, record):
+    if record.get("schemaVersion") != 1 or record.get("order") != list(SIDECAR_ARMS):
+        raise ValueError("invalid stock/candidate sidecar capture")
+    outcomes = {arm: qualify_capture(directory / arm) for arm in SIDECAR_ARMS}
+    if any(outcome["slurmJobId"] != record["slurmJobId"] or
+           outcome.get("sidecarBinarySha256") != record["sidecarPair"]["binariesSha256"][arm]
+           for arm, outcome in outcomes.items()):
+        raise ValueError("a sidecar arm does not belong to the submitted pair")
+    by_arm = {arm: {request: frames(inspect_stream((directory / arm / f"{request}.sse").read_bytes()))
+                   for request in ARMS} for arm in SIDECAR_ARMS}
+    parity = all(by_arm["stock"][request] == by_arm["candidate"][request] for request in ARMS)
+    provenance = {arm: outcome.get("nativeFirstTokenProvenance", {}) for arm, outcome in outcomes.items()}
+    if (parity and all(arm["status"] == "model_smoke_checked" for arm in outcomes.values())
+            and provenance["stock"].get("reason") == "no_independently_joined_first_token_chain"
+            and provenance["candidate"].get("status") == "accepted"):
+        status = "sidecar_pair_checked"
+    elif not parity or provenance["candidate"].get("status") == "rejected":
+        status = "rejected"
+    else:
+        status = "inconclusive"
+    return {**record, "status": status, "exactResponseAndTokenParity": parity, "armResults": outcomes,
+            "measurementScope": "Matched stock and candidate sidecars in one Rubin allocation. Bounded token-identity diagnostic."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
@@ -261,7 +311,11 @@ def main():
     parser.add_argument("--capture-traces", action="store_true", help="start the staged native OTLP collector")
     args = parser.parse_args()
     if args.verify_capture is not None:
-        args.output.write_bytes(json_bytes(qualify_capture(args.verify_capture)))
+        record = json.loads((args.verify_capture / "capture.json").read_bytes())
+        verifier = qualify_pair(args.verify_capture, record) if record.get("kind") == PAIR_KIND else qualify_capture(args.verify_capture)
+        args.output.write_bytes(json_bytes(verifier))
+    elif (args.stage / "sidecar-pair.json").is_file():
+        run_pair(args.stage, args.output)
     else:
         run(args.stage, args.output, capture_traces=args.capture_traces)
 

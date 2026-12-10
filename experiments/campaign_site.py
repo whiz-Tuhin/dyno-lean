@@ -45,7 +45,8 @@ from .collect_glm_rubin_base import (
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
 from .collect_glm_frontend_arm64 import (
-    MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN, TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
+    MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN, PAIR_TRACKER as GLM_RUBIN_MODEL_PAIR,
+    TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
 )
 from .collect_glm_openengine_arm64 import TRACKER as GLM_OPENENGINE_ARM64, collect as collect_glm_openengine_arm64
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
@@ -1489,6 +1490,27 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**build, "title": "Rhea OpenEngine ARM64 sidecar build", "cluster": "rhea",
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{GLM_OPENENGINE_ARM64}-{job_id}.json")})
+    old_build = f"{GLM_OPENENGINE_ARM64}-277235.json"
+    if (not build or build["jobId"] != "277235") and read(campaign_dashboard.RESULTS / old_build).get("slurmState") == "FAILED":
+        hardware_checks.append({"title": "Rhea OpenEngine ARM64 build startup", "cluster": "rhea", "jobId": "277235",
+                                "state": "FAILED", "collection": "job_failed",
+                                "status": "Slurm 277235 stopped before compilation because rustc was missing from PATH",
+                                **recorded_receipt(old_build)})
+    if pair := cluster_job(state, f"{GLM_RUBIN_MODEL_PAIR}.json"):
+        job_id = pair["jobId"]
+        tracker = read(state / f"{GLM_RUBIN_MODEL_PAIR}.json")
+        result_path = state / GLM_RUBIN_MODEL_PAIR / job_id / "result.json"
+        label = f"Slurm {job_id} {pair['state'].lower()} · stock and candidate on the same Rubin node"
+        if (tracker["collection"] == "checked" and result_path.is_file()
+                and hashlib.sha256(result_path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
+            result = read(result_path)
+            if result.get("status") == "sidecar_pair_checked":
+                label = f"Slurm {job_id} · exact output and token parity · Lean accepted the candidate token chain"
+            else:
+                label = f"Slurm {job_id} · {result['status']} stock/candidate token-chain verdict"
+        hardware_checks.append({**pair, "title": "Rhea GLM OpenEngine sidecar comparison", "cluster": "rhea",
+                                "collection": tracker["collection"], "status": label,
+                                **recorded_receipt(f"{GLM_RUBIN_MODEL_PAIR}-{job_id}.json")})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue
@@ -3311,6 +3333,8 @@ def main() -> None:
             collectors += (("GLM ARM64 frontend token smoke", collect_glm_frontend_arm64),)
         if (args.state / f"{GLM_RUBIN_MODEL_TOKEN}.json").is_file():
             collectors += (("GLM model-backed token smoke", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_TOKEN)),)
+        if (args.state / f"{GLM_RUBIN_MODEL_PAIR}.json").is_file():
+            collectors += (("GLM stock and candidate token chain", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_PAIR)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():
             collectors += (("GLM matched OpenEngine sidecar build", collect_glm_openengine_arm64),)
 

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-openengine-arm64",
+  "status": "startup_failed",
+  "slurmJobId": "277235",
+  "slurmState": "FAILED",
+  "slurmExitCode": "127:0",
+  "node": "rhea0227",
+  "elapsed": "00:01:13",
+  "inputManifestSha256": "d0e0438845ddf109d956eddcbbddb1abb319aedb364d046d53c6753a14a8fee8",
+  "failureLogSha256": "e744a1b8d19bd19f046b232942b56775279d992d99bed1551091d661537e0349",
+  "scope": "One Rhea ARM64 build allocation. The pinned image imported and the build shell stopped before compilation.",
+  "failureReason": "The batch shell could not resolve rustc on PATH. The matched retry invokes the pinned image's compiler and Cargo by absolute path."
+}

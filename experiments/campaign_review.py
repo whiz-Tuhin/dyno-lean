@@ -94,7 +94,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-openengine-trace-context", "glm-openengine-arm64", "glm-rubin-model-token-smoke", "glm-c640-frontend-arm64", "glm-c640-frontend-wire-qualification", "glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+    "serving": ("glm-rubin-model-token-pair", "glm-openengine-trace-context", "glm-openengine-arm64", "glm-rubin-model-token-smoke", "glm-c640-frontend-arm64", "glm-c640-frontend-wire-qualification", "glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
                 KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE, KVCR_OUTPUT_ISOLATION,
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
@@ -192,7 +192,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
                  "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget",
-                 "glm-rubin-model-token-smoke", "glm-openengine-arm64", SCALA_K3_RESIDENCY):
+                 "glm-rubin-model-token-smoke", "glm-rubin-model-token-pair", "glm-openengine-arm64", SCALA_K3_RESIDENCY):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -411,7 +411,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
                     "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
                     "scala-rubin-copy-*.json", "scala-k3-residency-*.json", "glm-rubin-model-token-smoke-*.json",
-                    "glm-openengine-arm64-*.json",
+                    "glm-openengine-arm64-*.json", "glm-rubin-model-token-pair-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
@@ -591,6 +591,11 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-openengine-trace-context":
         summary.update(scope=record["scope"], stock=record["stock"], candidate=record["candidate"],
                        relatedHardwareJob=record["relatedHardwareJob"])
+    if record.get("kind") == "glm-rubin-model-token-pair":
+        summary.update(scope=record["measurementScope"], sidecarPair=record["sidecarPair"],
+                       exactResponseAndTokenParity=record["exactResponseAndTokenParity"],
+                       arms={arm: {"status": result["status"], "provenance": result.get("nativeFirstTokenProvenance", {})}
+                             for arm, result in record["armResults"].items()})
     if record.get("kind") == "deepseek-affinity-native-tail-qualification":
         summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
                        coldCases=record["coldCases"], negativeControls=record["negativeControls"],

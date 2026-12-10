@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
-from experiments.glm_rubin_model_token_smoke import TRACE_FILES, launch_commands, native_provenance
+from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
 
 
 def attributes(**values):
@@ -15,6 +15,35 @@ def attributes(**values):
 
 
 class ModelProvenanceTest(unittest.TestCase):
+    def test_sidecar_pair_requires_token_equality_and_the_expected_chain_control(self):
+        digests = {"stock": "1" * 64, "candidate": "2" * 64}
+        record = {"schemaVersion": 1, "kind": PAIR_KIND, "slurmJobId": "7", "order": list(digests),
+                  "sidecarPair": {"buildJobId": "6", "binariesSha256": digests}}
+        reports = {arm: {"slurmJobId": "7", "status": "model_smoke_checked", "sidecarBinarySha256": checksum}
+                   for arm, checksum in digests.items()}
+        reports["stock"]["nativeFirstTokenProvenance"] = {
+            "status": "inconclusive", "reason": "no_independently_joined_first_token_chain",
+        }
+        reports["candidate"]["nativeFirstTokenProvenance"] = {"status": "accepted"}
+
+        def stream(token):
+            event = {"choices": [{"delta": {"content": "color"}}], "nvext": {"completion_token_ids": [token]}}
+            return "data: " + json.dumps(event) + "\n\ndata: [DONE]\n\n"
+
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for arm in digests:
+                (directory / arm).mkdir()
+                for request in ARMS:
+                    (directory / arm / f"{request}.sse").write_text(stream(8))
+            with patch("experiments.glm_rubin_model_token_smoke.qualify_capture", side_effect=lambda path: reports[path.name]):
+                self.assertEqual(qualify_pair(directory, record)["status"], "sidecar_pair_checked")
+                (directory / "candidate/diagnostic.sse").write_text(stream(9))
+                self.assertEqual(qualify_pair(directory, record)["status"], "rejected")
+                (directory / "candidate/diagnostic.sse").write_text(stream(8))
+                reports["candidate"]["nativeFirstTokenProvenance"] = {"status": "inconclusive"}
+                self.assertEqual(qualify_pair(directory, record)["status"], "inconclusive")
+
     def test_arm64_build_verifies_two_distinct_binary_digests(self):
         manifest = "a" * 64
         job = {"jobId": "7", "cluster": "rhea", "account": ACCOUNT, "partition": "backfill", "image": IMAGE,

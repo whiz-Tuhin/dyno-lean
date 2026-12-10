@@ -13,25 +13,29 @@ from tarfile import TarError, open as open_tar
 
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .collect_scala_rubin_copy import TERMINAL_FAILURES, ssh_command
-from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS, TRACE_FILES
+from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS, PAIR_KIND, SIDECAR_ARMS, TRACE_FILES
 from .qualify_glm_c640_frontend_wire import CASES
 
 
 TRACKER = "glm-c640-frontend-arm64"
 MODEL_TRACKER = "glm-rubin-model-token-smoke"
+PAIR_TRACKER = PAIR_KIND
 ACCOUNT = "coreai_mlperf_inference"
 IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
          "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4")
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FILES = ("inputs.sha256", "image.txt", "wire/capture.json", *(f"wire/{name}.sse" for name in CASES))
-MODEL_FILES = ("inputs.sha256", "image.txt", "capture.json", "gpus.csv", "model-check.log",
-               *(f"{arm}{suffix}" for arm in MODEL_ARMS for suffix in ("-request.json", ".sse")))
+MODEL_ATTESTATIONS = ("inputs.sha256", "image.txt", "capture.json", "gpus.csv", "model-check.log")
+MODEL_RESPONSES = tuple(f"{arm}{suffix}" for arm in MODEL_ARMS for suffix in ("-request.json", ".sse"))
 
 
 def capture_files(job, model):
     if not model:
         return OUTPUT_FILES
-    return MODEL_FILES + (TRACE_FILES if job.get("captureTraces") is True else ())
+    if job.get("sidecarPair"):
+        return MODEL_ATTESTATIONS + tuple(f"{arm}/{name}" for arm in SIDECAR_ARMS
+                                         for name in ("capture.json", *MODEL_RESPONSES, *TRACE_FILES))
+    return MODEL_ATTESTATIONS + MODEL_RESPONSES + (TRACE_FILES if job.get("captureTraces") is True else ())
 
 
 def verified_files(raw, job, *, model=False):
@@ -41,7 +45,7 @@ def verified_files(raw, job, *, model=False):
             members = archive.getmembers()
             if (len(members) != len(expected) or {m.name for m in members} != set(expected) or
                     any(not member.isfile() or member.size > 1_048_576 or
-                        (not member.size and member.name not in TRACE_FILES) for member in members)):
+                        (not member.size and Path(member.name).name not in TRACE_FILES) for member in members)):
                 raise ValueError("ARM64 capture archive differs from the expected files")
             files = {name: archive.extractfile(name).read() for name in expected}
     except TarError as error:
@@ -52,10 +56,19 @@ def verified_files(raw, job, *, model=False):
             capture["slurmJobId"] != job["jobId"]):
         raise ValueError("ARM64 capture identity does not match the submitted job")
     if model:
-        if (job.get("captureTraces") is True) != ("traceArtifacts" in capture):
-            raise ValueError("model smoke tracing differs from the submitted capture mode")
-        if job.get("sidecarBinarySha256") != capture.get("sidecarBinarySha256"):
-            raise ValueError("model smoke used a different sidecar binary from its submission")
+        if pair := job.get("sidecarPair"):
+            if capture.get("kind") != PAIR_KIND or capture.get("sidecarPair") != pair:
+                raise ValueError("stock/candidate sidecars differ from the submitted build")
+            for arm in SIDECAR_ARMS:
+                arm_capture = json.loads(files[f"{arm}/capture.json"])
+                if (arm_capture.get("sidecarBinarySha256") != pair["binariesSha256"][arm]
+                        or "traceArtifacts" not in arm_capture):
+                    raise ValueError(f"the {arm} capture did not use its attested sidecar and traces")
+        else:
+            if (job.get("captureTraces") is True) != ("traceArtifacts" in capture):
+                raise ValueError("model smoke tracing differs from the submitted capture mode")
+            if job.get("sidecarBinarySha256") != capture.get("sidecarBinarySha256"):
+                raise ValueError("model smoke used a different sidecar binary from its submission")
         inventory = files["gpus.csv"].decode().splitlines()[1:]
         if (len(inventory) != 4 or any(row.split(",")[2].strip() != "10.7" for row in inventory) or
                 files["model-check.log"].decode().splitlines() != ["config.json: OK", "model.safetensors.index.json: OK"]):
@@ -66,7 +79,7 @@ def verified_files(raw, job, *, model=False):
 
 
 def collect(state=DEFAULT_STATE, *, name=TRACKER):
-    if name not in (TRACKER, MODEL_TRACKER):
+    if name not in (TRACKER, MODEL_TRACKER, PAIR_TRACKER):
         raise ValueError("unknown ARM64 frontend diagnostic")
     tracker = state / f"{name}.json"
     with (state / f"{name}.lock").open("a") as lock:
@@ -82,12 +95,14 @@ def collect_locked(state, tracker, name):
     if job["collection"] != "pending":
         return job
     identifier, digest = job["jobId"], job["inputManifestSha256"]
-    model = name == MODEL_TRACKER
-    experiment = "model-token" if model else "frontend-wire"
+    model = name != TRACKER
+    paired = name == PAIR_TRACKER
+    experiment = {TRACKER: "frontend-wire", MODEL_TRACKER: "model-token", PAIR_TRACKER: "model-token-pair"}[name]
     remote = f"/lustre/fsw/{ACCOUNT}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
     if (identity != ("rhea", ACCOUNT, "backfill", remote, IMAGE) or
-            not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+            not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or paired != bool(job.get("sidecarPair"))):
         raise ValueError("unexpected ARM64 frontend job identity")
     listing = subprocess.check_output([*ssh_command(),
         f"sacct -X -j {identifier} -nP -o JobIDRaw,State,ExitCode,NodeList,Account,Partition,NNodes,Elapsed"],
@@ -129,8 +144,12 @@ def collect_locked(state, tracker, name):
         write_json(local / "result.json", verdict)
         job.update(collection="checked", resultSha256=sha256((local / "result.json").read_bytes()).hexdigest())
     elif slurm in TERMINAL_FAILURES or slurm == "COMPLETED":
-        logs = ("launch.log", "prefill-engine.log", "decode-engine.log", "prefill-sidecar.log",
-                "decode-sidecar.log", "frontend.log", "otel-collector.log") if model else ("capture.log",)
+        worker_logs = ("prefill-engine.log", "decode-engine.log", "prefill-sidecar.log", "decode-sidecar.log",
+                       "frontend.log", "otel-collector.log")
+        if paired:
+            logs = ("launch.log", *(f"{arm}/{log}" for arm in SIDECAR_ARMS for log in worker_logs))
+        else:
+            logs = ("launch.log", *worker_logs) if model else ("capture.log",)
         paths = " ".join(f"{out}/{log}" for log in logs)
         log = subprocess.check_output([*ssh_command(), f"tail -n 70 {remote}/slurm-{identifier}.log {paths} 2>/dev/null || true"],
                                       timeout=5)
@@ -144,6 +163,6 @@ def collect_locked(state, tracker, name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER), default=TRACKER)
+    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER, PAIR_TRACKER), default=TRACKER)
     args = parser.parse_args()
     print(json.dumps(collect(args.state, name=args.name), sort_keys=True))
