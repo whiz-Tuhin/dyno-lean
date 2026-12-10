@@ -11,20 +11,15 @@ from dynosim.capture import json_bytes, sha256
 from .live_engine_codesign import request_body
 from .prepare_early_receive import QWEN8B_METADATA, QWEN8B_WEIGHTS
 from .prepare_sglang_graph_smoke import ROOT, baseline_files
+from .sglang_qwen8b_holdout_contract import (
+    COMPACT_ENGINE, ENGINE, KIND, KV_TOKENS, LENGTHS, MODEL, PANEL_SHA, WINDOW_US, arrivals, offers_envelope,
+)
 from .vllm_nixl_receive_probe import patch_source
 
 
-PANEL_SHA = "8a5fddc06085356dba884e06420d211f2fde68ebd56ddc94f9e1ce19ae1d3bd1"
-LENGTHS = [64, 256, 263, 264, 265, 266, 512, 1024]
-MODEL = "qwen3-8b-sglang-holdout"
 CHECKPOINT = "/lustre/share/coreai_dlalgo_ci/artifacts/model/qwen_qwen3-8b/hf/hf-b968826_orig"
-KV_TOKENS = 131072
-WINDOW_US = 25_500_000
 REFERENCE_WINDOW_US = 48_500_000
-ENGINE = f"sglang-prefill-chunk:512/max-prefill-tokens:512/decode-cuda-graph:disabled/kv-tokens:{KV_TOKENS}"
-COMPACT_ENGINE = ENGINE.replace("disabled", "full") + "/capture-bs:1,2,4,8,9,12,16"
 REFERENCE_ARMS = {"baseline": "0", "routerOnly": "1"}
-KIND = "gb300-sglang-qwen8b-compact-holdout"
 SOURCE_RECEIPT = ROOT / "experiments/results/gb300-qwen8b-mixed-output-reference-4093646.json"
 
 
@@ -47,11 +42,7 @@ def workloads(source):
         for index, row in enumerate(group):
             panel.append(body_seal({"id": row["id"], "prompt": row["prompt"], "outputTokens": 8 if index < 3 else 16}))
 
-    schedule = []
-    for epoch in range(24):
-        clustered = (16, 18, 20)[epoch % 3]
-        schedule.extend((epoch * 1_000_000 + position * 250, "cluster") for position in range(clustered))
-        schedule.extend((epoch * 1_000_000 + 120_000 + position * 50_000, "tail") for position in range(30 - clustered))
+    schedule = arrivals()
     shuffled = [row for repetition in range(15) for row in sorted(panel, key=lambda row:
         sha256(f"sglang-qwen8b-burst-holdout-v1:{repetition}:{row['id']}".encode()))]
     offers = [{**row, "id": f"{index:04d}", "referenceId": row["id"], "arrivalUs": arrival, "stratum": stratum}
@@ -134,8 +125,7 @@ def stage(base, source, output):
                  "sglangQwen8bEagerReference": True, "sglangKvPoolTokens": KV_TOKENS,
                  "requests": [{**row, "arrivalUs": index * 1_000_000} for index, row in enumerate(panel)]}
     files["plan.json"] = json_bytes(reference)
-    files["holdout-offers.json"] = json_bytes({"schemaVersion": 1, "kind": KIND + "-offers", "model": MODEL,
-                                               "windowUs": WINDOW_US, "sourcePlanSha256": PANEL_SHA, "offers": offers})
+    files["holdout-offers.json"] = json_bytes(offers_envelope(offers))
     files["model-inputs.sha256"] = "".join(f"{digest}  {name}\n" for name, digest in sorted(model.items())).encode()
     launcher = "runner/experiments/gb300_engine_codesign.py"
     capture = "runner/experiments/live_engine_codesign.py"

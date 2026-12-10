@@ -84,30 +84,37 @@ def flush_observers(observers: list, name: str, children: tuple) -> list[str]:
     return paths
 
 
-def worker_capacity(log: Path) -> None:
+def worker_capacity(log: Path, kv_tokens: int = KV_TOKENS) -> None:
     observed = {tuple(map(int, match.groups())) for line in log.read_text(errors="replace").splitlines()
                 if "scheduler.init_model_worker" in line and (match := SCHEDULER.search(line))}
-    if observed != {CAPACITY}:
+    if observed != {(kv_tokens, *CAPACITY[1:])}:
         raise ValueError(f"SGLang worker logged different KV or chunk settings: {observed}")
 
 
 def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id: str, sequence: str, *,
-             validate=validate_plan, check_worker=graph.check_arguments, read_counters=graph.observed_delta) -> dict:
+             validate=validate_plan, check_worker=graph.check_arguments, read_counters=graph.observed_delta,
+             require_holdout_inputs: bool = False) -> dict:
     """Recheck one order and its eager A/A, using the existing Lean codesign checker."""
     from .live_engine_codesign import gb300_receipt, metrics, offer_fields, require_factors
 
     plan_raw = (staging / "plan.json").read_bytes()
     plan = json.loads(plan_raw)
     validate(plan)
+    kv_tokens = plan["sglangKvPoolTokens"]
+    window_us = plan["windowUs"]
     plan_digest = sha256(plan_raw)
     if (sequence not in ORDERS or plan["armOrder"] != ORDERS[sequence]
             or (captures / "plan.json").read_bytes() != plan_raw
             or (captures / "inputs.sha256").read_bytes() != (staging / "inputs.sha256").read_bytes()):
         raise ValueError("SGLang capture was not launched from the sealed plan and packet")
     trial = [line.split(maxsplit=1) for line in (captures / "trial.sha256").read_text().splitlines()]
-    if (len(trial) != len(TRIAL_FILES) or {name for _, name in trial} != TRIAL_FILES
+    trial_files = TRIAL_FILES | {"model-inputs.sha256"} if require_holdout_inputs else TRIAL_FILES
+    if (len(trial) != len(trial_files) or {name for _, name in trial} != trial_files
             or any(sha256((captures / name).read_bytes()) != checksum for checksum, name in trial)):
         raise ValueError("SGLang capture failed the whole-job digest manifest")
+    if require_holdout_inputs and ((captures / "model-inputs.sha256").read_bytes()
+                                   != (staging / "model-inputs.sha256").read_bytes()):
+        raise ValueError("SGLang changed checkpoint inputs relative to the qualified reference")
     expected_runtime = (staging / "runtime-inputs.sha256").read_bytes().splitlines()
     actual_runtime = (captures / "input-sha256.txt").read_bytes().splitlines()
     if (len(expected_runtime) != 3 or len(actual_runtime) != 4 or actual_runtime[:3] != expected_runtime
@@ -135,27 +142,35 @@ def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id:
                     if sha256((directory / name).read_bytes()) != sealed.get(name):
                         raise ValueError(f"SGLang {arm} did not seal {name}")
             runtime = json.loads((directory / "runtime.json").read_bytes())
-            check_worker(runtime["workerArgv"], candidate(arm), kv_pool_tokens=KV_TOKENS)
+            check_worker(runtime["workerArgv"], candidate(arm), kv_pool_tokens=kv_tokens)
             require_factors(plan, arm, runtime["router"], runtime["engine"])
-            if (runtime["prefillQueueFraction"] is not None or runtime["reportedKvBlocks"] != [KV_BLOCKS] * 2
+            if (runtime["prefillQueueFraction"] is not None or runtime["reportedKvBlocks"] != [kv_tokens // 16] * 2
                     or runtime["advertisedBatchTokens"] != 512 or runtime["ranksPerWorker"] != 1
                     or runtime["warmupRequests"] != 8):
                 raise ValueError(f"SGLang {arm} changed fixed engine geometry or queueing")
             for rank in range(2):
-                worker_capacity(directory / f"worker-{rank}.log")
+                worker_capacity(directory / f"worker-{rank}.log", kv_tokens)
             counters = [read_counters(directory / f"graph-rank-{rank}", candidate(arm)) for rank in range(2)]
             raw = (directory / "capture.json").read_bytes()
             capture = json.loads(raw)
             require_factors(plan, arm, capture["router"], capture["engine"])
-            if (capture["planSha256"] != plan_digest or capture["arm"] != arm or capture["captureElapsedUs"] < WINDOW_US
+            if (capture["planSha256"] != plan_digest or capture["arm"] != arm or capture["captureElapsedUs"] < window_us
                     or capture["kind"] != "codesign-http-capture" or capture["schemaVersion"] != 1):
                 raise ValueError("SGLang arm did not collect the complete sealed window")
+            strata = {}
             for offer, row in zip(plan["requests"], capture["outcomes"], strict=True):
                 if any(row[key] != value for key, value in offer_fields(offer).items()):
                     raise ValueError("SGLang capture changed a scheduled offer")
                 if row["status"] == "completed" and sha256(json_bytes(row["tokenIds"])) != row["tokenSha256"]:
                     raise ValueError("SGLang capture token digest disagrees with its token IDs")
+                if require_holdout_inputs:
+                    if row["requestBodySha256"] != offer["requestBodySha256"]:
+                        raise ValueError("SGLang changed a sealed holdout request body")
+                    label = (offer["stratum"], len(offer["prompt"]), offer["outputTokens"])
+                    strata.setdefault(label, []).append((offer, row))
             details[arm] = {**metrics(capture["outcomes"]), "graphBatchesByWorker": counters}
+            if require_holdout_inputs:
+                details[arm]["strata"] = holdout_strata(plan, strata, metrics)
             observations[arm] = {key: capture[key] for key in ("router", "engine", "outcomes")}
             digests[arm] = sha256(raw)
         hardware = gb300_receipt(launch_path, plan_digest, digests, order)
@@ -198,6 +213,20 @@ def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id:
             "runtimeSha256": sha256(b"\n".join(row.split()[0] for row in actual_runtime)),
             "gpuUuids": [row["uuid"] for row in cards],
             "calibration": control, "comparison": comparison}
+
+
+def holdout_strata(plan: dict, strata: dict, metrics) -> list[dict]:
+    reports = []
+    for (stratum, input_tokens, output_tokens), samples in sorted(strata.items()):
+        outcomes = [row for _, row in samples]
+        qualified = sum(row["status"] == "completed" and row["tokenSha256"] == offer["expectedTokenSha256"]
+                        and row["firstTokenUs"] - row["arrivalUs"] <= plan["ttftUs"]
+                        and row["terminalUs"] - row["arrivalUs"] <= plan["responseUs"]
+                        and row["lastTokenUs"] - row["firstTokenUs"] <= plan["meanItlUs"] * (row["emittedTokens"] - 1)
+                        for offer, row in samples)
+        reports.append({"stratum": stratum, "inputTokens": input_tokens, "outputTokens": output_tokens,
+                        "offers": len(outcomes), "exactOutputQualified": qualified, **metrics(outcomes)})
+    return reports
 
 
 def combine(records: list[dict], *, extra_runtime_clear: bool = True) -> dict:

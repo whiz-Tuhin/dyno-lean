@@ -1,0 +1,18 @@
+{
+  "checks": {
+    "calibrationCaptures": 4,
+    "comparisonCaptures": 8,
+    "missingRealNineWithheldGain": true,
+    "referenceCollectorStagedOrdersOnce": true,
+    "runtimeValidatedBothOrders": true,
+    "scriptedOfferedRows": 8640,
+    "scriptedPairPassedGate": true,
+    "strataAgreedWithLeanTotals": true
+  },
+  "frozenOffersSha256": "3c99dbdaf4d1e77685c2b5a6adf66c4e4d3fe58c5396c5fd7273050de7b30a9d",
+  "kind": "gb300-sglang-qwen8b-compact-holdout-comparison-fixture",
+  "measurementScope": "scripted CPU reference and matched capture replay with simulated launch sequencing",
+  "nextGate": "Collect the GB300 eager reference on the frozen checkpoint before staging the live ABBA and BAAB arms.",
+  "offersPerArm": 720,
+  "schemaVersion": 1
+}

@@ -97,8 +97,10 @@ from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
 from .collect_sglang_graph_smoke import GRAPH_PADDING_PREFIX as SGLANG_GRAPH_PADDING
 from .collect_sglang_graph_smoke import LOADED_STEP_TRACE_PREFIX as SGLANG_LOADED_STEP_TRACE
 from .collect_sglang_graph_smoke import PEER_REPLAY_PREFIX as SGLANG_PEER_REPLAY
+from .collect_sglang_graph_smoke import QWEN8B_PREFIX as SGLANG_QWEN8B, collect as collect_sglang_graph
 from .collect_sglang_graph_smoke import STEP_TRACE_PREFIX as SGLANG_STEP_TRACE
 from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
+from .sglang_qwen8b_holdout_contract import WINDOW_US as SGLANG_QWEN8B_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
@@ -2657,13 +2659,32 @@ def snapshot(state: Path) -> dict:
                                 **recorded_receipt(store_observer_receipt)})
     sglang_reference_receipt = "gb300-sglang-qwen8b-compact-reference-stage.json"
     sglang_reference = read(campaign_dashboard.RESULTS / sglang_reference_receipt)
-    if (sglang_reference.get("checks", {}).get("stagedCudaDevicesChecked")
+    if reference_job := cluster_job(state, SGLANG_QWEN8B + "reference.json"):
+        descriptor = read(state / (SGLANG_QWEN8B + "reference.json"))
+        reference_job["collection"] = descriptor.get("collection")
+        namespace = SGLANG_QWEN8B + "reference"
+        if reference_job["collection"] == "checked":
+            checked = linked_result(state, namespace, reference_job, descriptor)
+            packet = state / namespace / reference_job["jobId"] / "comparison/comparison-stage.json"
+            if checked:
+                reference_job["status"] = f"Eager reference {checked['status']}"
+                if packet.is_file():
+                    reference_job["status"] += " · ABBA and BAAB packets staged"
+        hardware_checks.append({"title": "SGLang Qwen3-8B mixed-length eager reference", **reference_job})
+    elif (sglang_reference.get("checks", {}).get("stagedCudaDevicesChecked")
             and sglang_reference["checks"].get("tokenDriftWithheldReference")):
         hardware_checks.append({"title": "SGLang Qwen3-8B mixed-length eager reference",
                                 "state": "STAGED", "collection": "Sealed inputs and scripted CPU checks",
                                 "status": (f"{sglang_reference['referenceOffers']} reference prompts · "
                                            f"{sglang_reference['holdoutOffers']} mixed offers · GB300 reference submission pending"),
                                 **recorded_receipt(sglang_reference_receipt)})
+    sglang_qwen8b_fixture = "gb300-sglang-qwen8b-compact-comparison-fixture.json"
+    qwen8b_check = read(campaign_dashboard.RESULTS / sglang_qwen8b_fixture)
+    if qwen8b_check.get("checks", {}).get("missingRealNineWithheldGain"):
+        hardware_checks.append({"title": "SGLang Qwen3-8B matched graph verification",
+                                "state": "CHECKED", "collection": "Scripted CPU rehearsal · both run orders",
+                                "status": "720 offers per arm · checked nine-slot engagement and eager drift · live reference pending",
+                                **recorded_receipt(sglang_qwen8b_fixture)})
     activity_receipt = "gb300-archived-decode-device-activity.json"
     activity_captures = read(campaign_dashboard.RESULTS / activity_receipt).get("captures", [])
     if len(activity_captures) == 4 and all(
@@ -2838,6 +2859,7 @@ def snapshot(state: Path) -> dict:
     for prefix, title in (
         (SGLANG_GRAPH, "GB300 SGLang decode-only CUDA graphs"),
         (SGLANG_COMPACT_SERVING, "GB300 SGLang decode-only CUDA graphs with nine-slot capture"),
+        (SGLANG_QWEN8B, "GB300 SGLang Qwen3-8B compact graph holdout"),
     ):
         sglang_graph_arms = {}
         for order in ("abba", "baab"):
@@ -2849,7 +2871,8 @@ def snapshot(state: Path) -> dict:
                     checked = linked_result(state, namespace, job, tracker)
                     if checked.get("kind") == prefix + "order":
                         arms = checked["comparison"]["arms"]
-                        gpu_seconds = 4 * SGLANG_GRAPH_WINDOW_US / 1_000_000
+                        window_us = SGLANG_QWEN8B_WINDOW_US if prefix == SGLANG_QWEN8B else SGLANG_GRAPH_WINDOW_US
+                        gpu_seconds = 4 * window_us / 1_000_000
                         job["result"] = {"arms": {key: early_receive_arm_summary({
                             **row, "qualityValidatedGoodputPerGpuSecond": row["qualityQualified"] / gpu_seconds
                             if row["qualityQualified"] is not None else None}) for key, row in arms.items()}}
@@ -2862,7 +2885,8 @@ def snapshot(state: Path) -> dict:
             if pair.get("kind") == prefix + "pair" and len(sglang_graph_arms) == 2:
                 name = prefix + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
                 controls = pair["p95ChangeMs"]["meanItlMs"]["calibration"]
-                summary = {**pair, "maxAbsAa": max(map(abs, pair["controlGoodputCounts"])), "decodeGraph": {
+                summary = {**{key: value for key, value in pair.items() if key != "strata"},
+                    "maxAbsAa": max(map(abs, pair["controlGoodputCounts"])), "decodeGraph": {
                     "arms": sglang_graph_arms,
                     "controlP95MeanItlMs": max((abs(value) for value in controls if value is not None), default=None),
                 }}
@@ -4350,6 +4374,8 @@ def main() -> None:
             collectors += (("SCALA Rubin copy benchmark", collect_scala_rubin_copy),)
         if (args.state / f"{SCALA_K3_RESIDENCY}.json").is_file():
             collectors += (("SCALA Kimi K3 residency benchmark", collect_scala_k3_residency),)
+        if (args.state / f"{SGLANG_QWEN8B}reference.json").is_file():
+            collectors += (("SGLang Qwen3-8B reference and holdout", partial(collect_sglang_graph, prefix=SGLANG_QWEN8B)),)
         if (args.state / f"{GLM_RUBIN_BASE}.json").is_file():
             collectors += (("GLM Rubin build base image", collect_glm_rubin_base),)
         if (args.state / f"{GLM_RUBIN_RELEASE_BASE}.json").is_file():

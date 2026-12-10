@@ -321,6 +321,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-ranked-first-decode-validation.json",
         "kimi-mooncake-pressure-observer-qualification.json", "kimi-mooncake-store-pressure.json",
         "gb300-sglang-qwen8b-compact-reference-stage.json",
+        "gb300-sglang-qwen8b-compact-comparison-fixture.json",
         "kimi-k31-gb300-decode-wait-audit.json", "gb300-archived-decode-submission-gaps.json",
         "gb300-archived-decode-device-activity.json", "gb300-qwen8b-native-forward-cadence.json",
         "ergo-sglang-hybrid-window-reuse.json", "ergo-arm64-native-prefill-trace.json",
@@ -800,6 +801,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "gb300-sglang-qwen8b-compact-holdout-reference-stage":
         summary.update({key: record[key] for key in ("measurementScope", "referenceOffers", "holdoutOffers",
                                                      "kvTokensPerWorker", "checks", "nextGate")})
+    if record.get("kind") == "gb300-sglang-qwen8b-compact-holdout-comparison-fixture":
+        summary.update({key: record[key] for key in ("measurementScope", "offersPerArm", "checks", "nextGate")})
     if record.get("kind") == "glm-c640-rank-tape-scale":
         summary.update({key: record[key] for key in ("measurementScope", "tapeBytes", "matchedVectors", "targetVectors",
                                                      "median", "missingRankAndWrongIterationUncredited")})

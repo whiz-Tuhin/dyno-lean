@@ -20,6 +20,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from experiments import agentx_dashboard, campaign_optimization, campaign_portfolio, campaign_serving
+from experiments.sglang_qwen8b_holdout_contract import REFERENCE_TRACKER as SGLANG_QWEN8B_REFERENCE
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -704,6 +705,15 @@ def run_round(state: Path) -> int:
         except BlockingIOError:
             print("A Dyno-Lean round is already running.")
             return 0
+        # The site refresh can check the queue quickly. Give completed serving
+        # allocations the normal campaign service window to download their captures.
+        if (state / SGLANG_QWEN8B_REFERENCE).is_file():
+            from experiments import collect_sglang_graph_smoke
+
+            try:
+                collect_sglang_graph_smoke.collect(state, prefix=collect_sglang_graph_smoke.QWEN8B_PREFIX)
+            except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+                print(f"Qwen3-8B holdout collection deferred: {type(error).__name__}", flush=True)
         try:
             serving = campaign_serving.next_job(state)
             if serving:

@@ -16,9 +16,13 @@ from .check_sglang_graph_padding import check as check_graph_padding
 from .check_sglang_loaded_step_trace import STEP_MANIFEST, TRACE_INPUTS, check as check_loaded_step, pair as loaded_pair
 from .check_sglang_peer_replay import check as check_peer_replay
 from .check_sglang_step_trace import FILES as STEP_TRACE_FILES, check as check_step
+from .check_sglang_qwen8b_reference import TRIAL_FILES as QWEN8B_REFERENCE_FILES, verify as check_qwen8b_reference
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
+from .prepare_sglang_qwen8b_comparison import stage as stage_qwen8b_pair
 from .sglang_compact_serving import check as check_compact_serving, combine as combine_compact_serving
 from .sglang_graph_smoke import ORDERS, TRIAL_FILES, combine, readback
+from .sglang_qwen8b_comparison import check as check_qwen8b_order, combine as combine_qwen8b
+from .sglang_qwen8b_holdout_contract import KIND as QWEN8B_KIND
 
 
 PREFIX = "gb300-sglang-decode-graph-"
@@ -27,6 +31,7 @@ LOADED_STEP_TRACE_PREFIX = "gb300-sglang-loaded-step-trace-"
 PEER_REPLAY_PREFIX = "gb300-sglang-peer-replay-"
 GRAPH_PADDING_PREFIX = "gb300-sglang-graph-padding-"
 COMPACT_SERVING_PREFIX = "gb300-sglang-compact-serving-"
+QWEN8B_PREFIX = QWEN8B_KIND + "-"
 TARGETED_CHECKERS = {STEP_TRACE_PREFIX: check_step, PEER_REPLAY_PREFIX: check_peer_replay,
                      GRAPH_PADDING_PREFIX: check_graph_padding}
 CHECKER = ROOT / ".lake/build/bin/dyno-lean"
@@ -79,8 +84,10 @@ def collect_order(state: Path, sequence: str, *, prefix: str = PREFIX) -> dict |
             if not captures.exists():
                 archive = work / "capture.tar.gz"
                 # The four sealed allocation/launch files are already under arms.
-                files = {name for name in (STEP_TRACE_FILES if prefix in TARGETED_CHECKERS else TRIAL_FILES)
-                         if not name.startswith("arms/")}
+                names = STEP_TRACE_FILES if prefix in TARGETED_CHECKERS else TRIAL_FILES
+                if prefix == QWEN8B_PREFIX:
+                    names = QWEN8B_REFERENCE_FILES if sequence == "reference" else TRIAL_FILES | {"model-inputs.sha256"}
+                files = {name for name in names if not name.startswith("arms/")}
                 check_supplement = ""
                 if prefix == LOADED_STEP_TRACE_PREFIX:
                     files.update((STEP_MANIFEST, TRACE_INPUTS))
@@ -116,6 +123,14 @@ def collect_order(state: Path, sequence: str, *, prefix: str = PREFIX) -> dict |
                 elif prefix == COMPACT_SERVING_PREFIX:
                     result = check_compact_serving(captures, stage, job["inputsManifestSha256"], identifier,
                                                    work / "checked", CHECKER, sequence)
+                elif prefix == QWEN8B_PREFIX:
+                    if sequence == "reference":
+                        result = check_qwen8b_reference(captures, stage, job["inputsManifestSha256"],
+                                                         work / "checked", CHECKER, identifier)
+                        result["planSha256"] = result["referencePlanSha256"]
+                    else:
+                        result = check_qwen8b_order(captures, stage, job["inputsManifestSha256"], identifier,
+                                                     work / "checked", CHECKER, sequence)
                 else:
                     result = readback(captures, stage, work / "checked", CHECKER, identifier, sequence)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
@@ -187,6 +202,8 @@ def combine_graph_padding(rows: list[dict]) -> dict:
 
 
 def collect(state: Path, *, prefix: str = PREFIX) -> dict | None:
+    if prefix == QWEN8B_PREFIX:
+        prepare_qwen8b_orders(state)
     rows = [collect_order(state, sequence, prefix=prefix) for sequence in ORDERS]
     if not all(rows):
         return None
@@ -196,6 +213,8 @@ def collect(state: Path, *, prefix: str = PREFIX) -> dict | None:
         result = combine_graph_padding(rows)
     elif prefix == COMPACT_SERVING_PREFIX:
         result = combine_compact_serving(rows)
+    elif prefix == QWEN8B_PREFIX:
+        result = combine_qwen8b(rows)
     elif prefix == PEER_REPLAY_PREFIX:
         first, second = rows
         if (first["programSha256"] != second["programSha256"]
@@ -231,6 +250,25 @@ def collect(state: Path, *, prefix: str = PREFIX) -> dict | None:
     return result
 
 
+def prepare_qwen8b_orders(state: Path) -> None:
+    reference = collect_order(state, "reference", prefix=QWEN8B_PREFIX)
+    if not reference or reference["status"] != "qualified":
+        return
+    job = json.loads((state / f"{QWEN8B_PREFIX}reference.json").read_bytes())
+    if job["jobId"] != reference["slurmJobId"]:
+        return
+    target = state / f"{QWEN8B_PREFIX}reference" / job["jobId"]
+    with (target / "comparison-stage.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if not (target / "comparison/comparison-stage.json").is_file():
+            stage_qwen8b_pair(ROOT / ".lake/gb300-sglang-compact-serving-v2", Path(job["staging"]),
+                              target / "captures", job["inputsManifestSha256"], job["jobId"],
+                              target / "comparison", CHECKER)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
@@ -246,6 +284,8 @@ def main() -> int:
                             help="collect the matched nine-versus-twelve-slot graph diagnostic")
     diagnostic.add_argument("--compact-serving", dest="prefix", action="store_const", const=COMPACT_SERVING_PREFIX,
                             help="collect the full-load compact CUDA graph crossover")
+    diagnostic.add_argument("--qwen8b-holdout", dest="prefix", action="store_const", const=QWEN8B_PREFIX,
+                            help="collect the Qwen3-8B eager reference and matched graph experiment")
     args = parser.parse_args()
     while True:
         try:
@@ -259,14 +299,23 @@ def main() -> int:
             print(f"SGLang evidence collection deferred ({type(error).__name__}).", flush=True)
         if not args.watch:
             return 0
-        for sequence in ORDERS:
+        sequences = ("reference", *ORDERS) if args.prefix == QWEN8B_PREFIX else ORDERS
+        for sequence in sequences:
             path = args.state / f"{args.prefix}{sequence}.json"
+            if args.prefix == QWEN8B_PREFIX and sequence in ORDERS and not path.is_file():
+                continue
             if not path.is_file():
                 raise ValueError(f"missing tracker {path}")
             status = json.loads(path.read_bytes())["collection"]
             if status in {"job_failed", "check_failed"}:
                 print(f"{sequence}: {status}", flush=True)
                 return 1
+            if sequence == "reference" and status == "checked":
+                tracker = json.loads(path.read_bytes())
+                checked = Path(tracker["result"])
+                if json.loads(checked.read_bytes())["status"] != "qualified":
+                    print("The eager reference did not qualify for the matched graph trial.", flush=True)
+                    return 1
         sleep(25)
 
 
