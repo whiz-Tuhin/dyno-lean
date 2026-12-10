@@ -373,6 +373,19 @@ def checkServingStageAdvance (input : Json) : Verdict :=
       ⟨.accepted, "serving_stage_advance_checked",
         [("screen", ServingTraceTail.jointStageAdvanceScreen offers target prefill decode)], none⟩
 
+def checkWorkerPrefillWindows (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.WorkerPrefillOffer) := do
+    header input "worker-prefill-windows"
+    field input "offers"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok offers =>
+    if offers.isEmpty || !offers.all ServingTraceTail.WorkerPrefillOffer.valid ||
+        (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length then
+      ⟨.rejected, "invalid_worker_prefill_spans", [], none⟩
+    else
+      ⟨.accepted, "worker_prefill_windows_checked", ServingTraceTail.workerPrefillWindows offers, none⟩
+
 def checkCohortFirstTokenPath (input : Json) : Verdict :=
   let decoded : Except String (List HandoffWake.HostFirstTokenPath) := do
     header input "cohort-first-token-path"

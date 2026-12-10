@@ -1,0 +1,170 @@
+{
+  "fixedStageCeilingOnly": true,
+  "kind": "kimi-agentx-worker-prefill-otel",
+  "measurementScope": "Archived GB300 AgentX stock runs, worker-local OpenTelemetry spans",
+  "outOfOrderSpanRejected": true,
+  "points": [
+    {
+      "layout": "1P3D",
+      "leanInputSha256": "ad0d7e673ffe47efd2ac800451ce42ba935b98cc2b493911bf313f9c4b34bd6b",
+      "leanVerdict": {
+        "details": {
+          "following": {
+            "admissionP90Ns": 2300319,
+            "crossingsNeeded": 3,
+            "dispatchP90Ns": 238464,
+            "frontendTtftP90Ns": 791210000,
+            "offers": 225,
+            "removeAdmissionAndDispatch": {
+              "additionalCrossings": 0,
+              "optimisticP90Ns": 789397137
+            },
+            "removeResponseOnNoReportedReuse": {
+              "additionalCrossings": 6,
+              "optimisticP90Ns": 669960000
+            },
+            "removeResponseOnReportedReuse": {
+              "additionalCrossings": 19,
+              "optimisticP90Ns": 205018893
+            },
+            "responseP90Ns": 651475471,
+            "target10PctNs": 712089000
+          },
+          "fullRun": {
+            "admissionP90Ns": 6433075,
+            "crossingsNeeded": 268,
+            "dispatchP90Ns": 256257,
+            "frontendTtftP90Ns": 1704520000,
+            "offers": 9511,
+            "removeAdmissionAndDispatch": {
+              "additionalCrossings": 18,
+              "optimisticP90Ns": 1697681004
+            },
+            "removeResponseOnNoReportedReuse": {
+              "additionalCrossings": 220,
+              "optimisticP90Ns": 1561230000
+            },
+            "removeResponseOnReportedReuse": {
+              "additionalCrossings": 999,
+              "optimisticP90Ns": 734252610
+            },
+            "responseP90Ns": 1333853041,
+            "target10PctNs": 1534068000
+          },
+          "opening": {
+            "admissionP90Ns": 1713693,
+            "crossingsNeeded": 1,
+            "dispatchP90Ns": 258272,
+            "frontendTtftP90Ns": 4935370000,
+            "offers": 32,
+            "removeAdmissionAndDispatch": {
+              "additionalCrossings": 0,
+              "optimisticP90Ns": 4934311730
+            },
+            "removeResponseOnNoReportedReuse": {
+              "additionalCrossings": 4,
+              "optimisticP90Ns": 1958160000
+            },
+            "removeResponseOnReportedReuse": {
+              "additionalCrossings": 0,
+              "optimisticP90Ns": 4935370000
+            },
+            "responseP90Ns": 4877235941,
+            "target10PctNs": 4441833000
+          }
+        },
+        "reason": "worker_prefill_windows_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "offers": 9511,
+      "otelSha256": "27a0b67a87d3777decb9bdb2230f0dfc9277704b83654a00f16a25f758890f0a",
+      "prefillRegistrationSha256": "7c1f4bc7f8a505348507e94945219319693138d310de06931f469b533eeef321",
+      "slurmJobId": "45687",
+      "warmupOffers": 619
+    },
+    {
+      "layout": "1P5D",
+      "leanInputSha256": "a156a37b1d6840f689a58682fad6b2f00633b0ca2beb8e4bb41966f0fc55e246",
+      "leanVerdict": {
+        "details": {
+          "following": {
+            "admissionP90Ns": 3535935,
+            "crossingsNeeded": 7,
+            "dispatchP90Ns": 268224,
+            "frontendTtftP90Ns": 834480000,
+            "offers": 230,
+            "removeAdmissionAndDispatch": {
+              "additionalCrossings": 0,
+              "optimisticP90Ns": 832068897
+            },
+            "removeResponseOnNoReportedReuse": {
+              "additionalCrossings": 7,
+              "optimisticP90Ns": 743850000
+            },
+            "removeResponseOnReportedReuse": {
+              "additionalCrossings": 23,
+              "optimisticP90Ns": 196614700
+            },
+            "responseP90Ns": 717911493,
+            "target10PctNs": 751032000
+          },
+          "fullRun": {
+            "admissionP90Ns": 7415798,
+            "crossingsNeeded": 239,
+            "dispatchP90Ns": 295200,
+            "frontendTtftP90Ns": 1770200000,
+            "offers": 9882,
+            "removeAdmissionAndDispatch": {
+              "additionalCrossings": 9,
+              "optimisticP90Ns": 1763948501
+            },
+            "removeResponseOnNoReportedReuse": {
+              "additionalCrossings": 186,
+              "optimisticP90Ns": 1636100000
+            },
+            "removeResponseOnReportedReuse": {
+              "additionalCrossings": 1039,
+              "optimisticP90Ns": 718777152
+            },
+            "responseP90Ns": 1405531600,
+            "target10PctNs": 1593180000
+          },
+          "opening": {
+            "admissionP90Ns": 2618047,
+            "crossingsNeeded": 2,
+            "dispatchP90Ns": 302560,
+            "frontendTtftP90Ns": 4851180000,
+            "offers": 33,
+            "removeAdmissionAndDispatch": {
+              "additionalCrossings": 0,
+              "optimisticP90Ns": 4850078368
+            },
+            "removeResponseOnNoReportedReuse": {
+              "additionalCrossings": 4,
+              "optimisticP90Ns": 1554100000
+            },
+            "removeResponseOnReportedReuse": {
+              "additionalCrossings": 1,
+              "optimisticP90Ns": 4851180000
+            },
+            "responseP90Ns": 4772760815,
+            "target10PctNs": 4366062000
+          }
+        },
+        "reason": "worker_prefill_windows_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "offers": 9882,
+      "otelSha256": "29fce18bff1481bfada514bb909092c82e055e5286ae5e354e33fb525855593a",
+      "prefillRegistrationSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4",
+      "slurmJobId": "45722",
+      "warmupOffers": 619
+    }
+  ],
+  "schemaVersion": 1,
+  "sourceWorkflowRun": "43673516330"
+}

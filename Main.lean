@@ -62,6 +62,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-glm-dep16-padding-observer <receipt.json>" ++
   " | dyno-lean check-serving-advance-screen <receipt.json>" ++
   " | dyno-lean check-serving-stage-advance <receipt.json>" ++
+  " | dyno-lean check-worker-prefill-windows <receipt.json>" ++
   " | dyno-lean check-kimi-store-rank-holdout <receipt.json>" ++
   " | dyno-lean check-kimi-store-exposed-wait <receipt.json>" ++
   " | dyno-lean check-glm-arrival-replay <receipt.json>" ++
@@ -213,6 +214,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-frontend-wire-tokens", path] => return (← readArtifact path).map checkFrontendWireTokens
   | ["check-serving-advance-screen", path] => return (← readArtifact path).map checkServingAdvanceScreen
   | ["check-serving-stage-advance", path] => return (← readArtifact path).map checkServingStageAdvance
+  | ["check-worker-prefill-windows", path] => return (← readArtifact path).map checkWorkerPrefillWindows
   | ["check-kimi-store-rank-holdout", path] => return (← readArtifact path).map checkKimiStoreRankHoldout
   | ["check-kimi-store-exposed-wait", path] => return (← readArtifact path).map checkKimiStoreWait
   | ["check-glm-arrival-replay", path] => return (← readArtifact path).map checkGlmArrivalReplay

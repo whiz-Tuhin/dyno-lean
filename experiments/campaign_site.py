@@ -2182,6 +2182,24 @@ def snapshot(state: Path) -> dict:
                                                f"{reuse['afterRemovingStage']['additionalCrossings']}/"
                                                f"{reuse['targetCrossingsRequired']} needed in the opening window"),
                                     **recorded_receipt(agentx_archive_receipt)})
+    agentx_worker_receipt = "kimi-agentx-worker-prefill-otel.json"
+    agentx_worker = read(campaign_dashboard.RESULTS / agentx_worker_receipt)
+    worker_points = agentx_worker.get("points", [])
+    if (agentx_worker.get("outOfOrderSpanRejected") and {point["layout"] for point in worker_points} == {"1P3D", "1P5D"}
+            and all(point["leanVerdict"]["reason"] == "worker_prefill_windows_checked" for point in worker_points)):
+        for point in worker_points:
+            full = point["leanVerdict"]["details"]["fullRun"]
+            opening = point["leanVerdict"]["details"]["opening"]
+            hardware_checks.append({"title": f"Kimi GB300 AgentX worker prefill stages in {point['layout']}",
+                                    "state": "CHECKED", "jobId": point["slurmJobId"],
+                                    "collection": "Archived worker OpenTelemetry and fixed-request replay",
+                                    "status": (
+                                        f"{full['offers']:,} checked offers · removing Dynamo worker admission and dispatch "
+                                        f"crosses {opening['removeAdmissionAndDispatch']['additionalCrossings']}/"
+                                        f"{opening['crossingsNeeded']} opening and "
+                                        f"{full['removeAdmissionAndDispatch']['additionalCrossings']}/"
+                                        f"{full['crossingsNeeded']} whole-run thresholds for 10% lower p90 first-token latency"),
+                                    **recorded_receipt(agentx_worker_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

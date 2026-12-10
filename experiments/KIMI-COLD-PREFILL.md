@@ -281,6 +281,17 @@ In the opening window, only shortening prefill for requests that reported cache 
 
 For the opening tail, first validate those zero-reuse records on the native scheduler and measure whether they wait for admission, compete for batch capacity, or are slow during prefill. Then test the specific cause on matched load. For whole-run p90, measure the exposed Mooncake read interval and the post-prefill handoff separately. The dispatch-to-result interval includes worker queueing, GPU compute, and transport. Lean subtracts an assumed reduction from each original request and re-sorts the cohort. It checks that the reported percentage reaches the target and that the preceding basis point falls short. The replay holds observed arrivals, placements and other durations fixed. [Reproduction command and calculation](audit_kimi_agentx_frontend.py)
 
+#### Dynamo worker admission explains little of the first-token tail
+
+The archived OpenTelemetry trees cover the same 19,393 measured requests and 1,238 warmups. Each tree joins the client request to a successful prefill route and to ordered admission, dispatch, and response spans on one registered worker and process epoch. Lean checks the span order and reranks each arrival window after subtracting the recorded intervals from the original frontend first-token time. An independent Python calculation agrees for all three removal scenarios. Lean rejects the negative control with an out-of-order dispatch span. [Audit script](audit_kimi_agentx_worker_otel.py) · [Checked worker trace receipt](results/kimi-agentx-worker-prefill-otel.json)
+
+| Layout | Opening worker admission p90 | Opening worker dispatch p90 | Opening prefill response span p90 | New requests under the 10%-lower frontend TTFT target after removing both worker admission and dispatch, opening / full run |
+| --- | ---: | ---: | ---: | ---: |
+| 1P3D | 1.71 ms | 0.26 ms | 4.88 s | 0 of 1 / 18 of 268 |
+| 1P5D | 2.62 ms | 0.30 ms | 4.77 s | 0 of 2 / 9 of 239 |
+
+Erasing both Dynamo worker spans improves opening first-token p90 by about 1 ms in each layout. The prefill response span covers the worker's wait for engine output and can include vLLM queueing, KV wait, GPU execution, and output handling. The archived spans cannot isolate those stages. For the opening slow requests with no reported reuse, measure vLLM enqueue-to-first-schedule time and the first prefill forward. For the full-run tail, measure whether native cache reads block dispatch or GPU work for the winning attempt. The replay keeps the recorded placements and other time fixed. A change that alters batching or queue order needs a new matched run.
+
 #### Read timing in the AgentX image
 
 The same AgentX pin supports an optional read observer for the Mooncake worker. It measures the host interval around exactly one native `batch_get_into_multi_buffers` call on each worker, sampling the end before status logging and emitting it only after the native code has validated every result. An empty load supplies a zero-length marker for ranks that did not need any keys. Failed, malformed or split-batch reads leave that rank without a qualified return. The observer records the worker coordinates and the native attempt ID.

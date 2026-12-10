@@ -1230,6 +1230,66 @@ def jointStageAdvanceScreen (offers : List StageAdvanceOffer) (target : Nat)
     ("decodeEligibleOffers", toJson (offers.countP (fun offer => offer.decodeBudgetNs > 0))),
     ("additionalCrossingsRequired", toJson (threshold - baselineAtTarget)), ("decodeCases", toJson calls)]
 
+structure WorkerPrefillInterval where
+  startNs : Nat
+  endNs : Nat
+  deriving FromJson
+
+private def WorkerPrefillInterval.duration (span : WorkerPrefillInterval) : Nat :=
+  span.endNs - span.startNs
+
+structure WorkerPrefillOffer where
+  offerId : String
+  arrivalUs : Nat
+  frontendTtftNs : Nat
+  clientReportedReuse : Bool
+  handler : WorkerPrefillInterval
+  admission : WorkerPrefillInterval
+  operation : WorkerPrefillInterval
+  dispatch : WorkerPrefillInterval
+  response : WorkerPrefillInterval
+  deriving FromJson
+
+def WorkerPrefillOffer.valid (row : WorkerPrefillOffer) : Bool :=
+  !row.offerId.isEmpty && row.arrivalUs < 3600000000 && 0 < row.frontendTtftNs &&
+    row.handler.startNs ≤ row.admission.startNs && row.admission.startNs ≤ row.admission.endNs &&
+    row.admission.endNs ≤ row.operation.startNs && row.operation.startNs ≤ row.dispatch.startNs &&
+    row.dispatch.startNs ≤ row.dispatch.endNs && row.dispatch.endNs ≤ row.response.startNs &&
+    row.response.startNs ≤ row.response.endNs && row.response.endNs ≤ row.operation.endNs &&
+    row.operation.endNs ≤ row.handler.endNs &&
+    row.response.endNs - row.handler.startNs ≤ row.frontendTtftNs
+
+theorem workerPrefillAdmissionAndDispatchFit {handlerStart admissionStart admissionEnd dispatchStart dispatchEnd
+    responseEnd ttft : Nat} (arrived : handlerStart ≤ admissionStart) (admission : admissionStart ≤ admissionEnd)
+    (admitted : admissionEnd ≤ dispatchStart) (dispatch : dispatchStart ≤ dispatchEnd)
+    (issued : dispatchEnd ≤ responseEnd) (enclosed : responseEnd - handlerStart ≤ ttft) :
+    (admissionEnd - admissionStart) + (dispatchEnd - dispatchStart) ≤ ttft := by omega
+
+private def workerPrefillScreen (rows : List WorkerPrefillOffer) : Json :=
+  if rows.isEmpty then Json.null else
+    let baseline := rows.map (·.frontendTtftNs)
+    let rank := (90 * rows.length + 99) / 100 - 1
+    let target := baseline.mergeSort[rank]?.getD 0 * 90 / 100
+    let atTarget := baseline.countP (· ≤ target)
+    let scenario := fun (eligible : WorkerPrefillOffer → Bool) (budget : WorkerPrefillOffer → Nat) =>
+      let elapsed := rows.map fun row => row.frontendTtftNs - if eligible row then budget row else 0
+      Json.mkObj [("optimisticP90Ns", toJson (p90 elapsed)),
+        ("additionalCrossings", toJson (elapsed.countP (· ≤ target) - atTarget))]
+    let host := fun (row : WorkerPrefillOffer) => row.admission.duration + row.dispatch.duration
+    Json.mkObj [("offers", toJson rows.length), ("frontendTtftP90Ns", toJson (p90 baseline)),
+      ("target10PctNs", toJson target), ("crossingsNeeded", toJson (rank + 1 - atTarget)),
+      ("admissionP90Ns", toJson (p90 (rows.map (·.admission.duration)))),
+      ("dispatchP90Ns", toJson (p90 (rows.map (·.dispatch.duration)))),
+      ("responseP90Ns", toJson (p90 (rows.map (·.response.duration)))),
+      ("removeAdmissionAndDispatch", scenario (fun _ => true) host),
+      ("removeResponseOnReportedReuse", scenario (·.clientReportedReuse) (·.response.duration)),
+      ("removeResponseOnNoReportedReuse", scenario (!·.clientReportedReuse) (·.response.duration))]
+
+def workerPrefillWindows (rows : List WorkerPrefillOffer) : List (String × Json) :=
+  [("fullRun", workerPrefillScreen rows),
+   ("opening", workerPrefillScreen (rows.filter (·.arrivalUs < 20000000))),
+   ("following", workerPrefillScreen (rows.filter fun row => 20000000 ≤ row.arrivalUs && row.arrivalUs < 120000000))]
+
 private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (String × Json) := Id.run do
   let estimates := rows.map fun row => (row.clientTtftNs, row.prefillNative.bind transferReplay)
   let covered := estimates.filterMap Prod.snd
