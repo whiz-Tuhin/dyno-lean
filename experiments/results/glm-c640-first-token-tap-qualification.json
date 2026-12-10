@@ -1,0 +1,73 @@
+{
+  "acceptedDraftSettingDriftRejected": true,
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "archivedConfigSha256": "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99",
+  "archivedRuntimeIdentity": {
+    "container": {
+      "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4"
+    },
+    "frameworks": {
+      "dynamo": "1.7.0.dev20261030",
+      "tensorrt_llm": "1.4.0rc5.dev202612011737"
+    },
+    "model": {
+      "repo": "nvidia/GLM-5.3-NVFP4",
+      "revision": "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
+    }
+  },
+  "firstTokenDependencySha256": {
+    "disagg.py": "3d743f8c94411ee2b55ab0777739689afc11f2515c7baaed6e9d650d5b5db097",
+    "formatting.py": "f963631b42ffd63b712498c57de43f9b59dfd723a0ff0eac8d7fe5d934b35715",
+    "streaming.py": "e5e76917cd633661420cabffc08d2a1c09c70ce74025e725c041c9716bef3c62"
+  },
+  "firstTokenOverlayManifestSha256": "3fedd68d07aa08857616185897e9a4567a8113900e34c2aa6a87964bfdc1af29",
+  "firstTokenTapFixture": {
+    "decodeSamplesUseEngineClientId": true,
+    "differentClockRejected": true,
+    "events": [
+      "firstTokenHandoff",
+      "firstTokenHandoffReceive",
+      "firstTokenImport",
+      "firstTokenEngineResult",
+      "firstTokenRpcYield",
+      "firstTokenRpcText"
+    ],
+    "sameTokenAcrossWireAndDecode": true,
+    "scope": "Pinned Python formatter and real protobuf Struct with stand-in RPC messages and engine outputs",
+    "stockChunksPreserved": true,
+    "twoTokenStopHoldsFirstChunk": true
+  },
+  "firstTokenTracePhase": "host-trace",
+  "httpCaptureArms": [
+    "stock-before",
+    "host-trace",
+    "gpu-profile",
+    "stock-after"
+  ],
+  "identicalStockControls": true,
+  "kind": "glm-c640-capture-packet-qualification",
+  "loader": {
+    "allocationAndHostScopeChecked": true,
+    "driftedOpenEngineDependencyRejected": true,
+    "driftedOverlayRejected": true,
+    "driftedWheelRejected": true,
+    "fixtureScope": "ordinary Python startup and stand-in wheel files",
+    "installedPathPreserved": true,
+    "isolatedPatch": true
+  },
+  "matchedServingAndWorkload": true,
+  "phaseOffsetNs": 300615316540,
+  "phases": [
+    "stock-before",
+    "host-trace",
+    "gpu-profile",
+    "stock-after"
+  ],
+  "profileDurationSecs": 180,
+  "schemaVersion": 1,
+  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd"
+}

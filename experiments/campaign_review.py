@@ -276,6 +276,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
         "glm-c640-first-token-provenance.json",
+        "glm-c640-first-token-tap-qualification.json",
         "glm-c640-workspace-engagement.json",
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
@@ -903,6 +904,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-first-token-provenance":
         summary.update(scope=record["measurementScope"], engineSourceReplay=record["engineSourceReplay"],
                        archiveFirstTokenReplay=record["archive"]["leanVerdict"])
+    if record.get("firstTokenTracePhase") == "host-trace":
+        summary.update(firstTokenTapFixture=record["firstTokenTapFixture"],
+                       firstTokenOverlayManifestSha256=record["firstTokenOverlayManifestSha256"])
     if record.get("kind") == "glm-nixl-descriptor-drain-qualification":
         summary["scope"] = record["scope"]
         summary["transferDrainCases"] = {

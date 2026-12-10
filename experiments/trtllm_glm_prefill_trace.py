@@ -4,6 +4,7 @@ from contextlib import contextmanager, nullcontext
 from hashlib import blake2b
 import json
 import os
+from pathlib import Path
 import socket
 from threading import Lock, get_native_id
 from time import monotonic_ns, time_ns
@@ -18,6 +19,7 @@ ENABLED = os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" and bool(SCOPE)
 NVTX = ENABLED and os.environ.get("DYNO_LEAN_GLM_PREFILL_NVTX") == "1"
 GRAPH_LAUNCH_STREAMS = NVTX and os.environ.get("DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS") == "1"
 NATIVE_TRANSFERS = ENABLED and os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1"
+FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
 STRIDE = 8
 WORKSPACE_STRIDE = 64
 EVENT_LIMIT = 100_000
@@ -25,16 +27,20 @@ _lock = Lock()
 _pid = None
 _epoch = None
 _rows = 0
-_host = socket.gethostname() if ENABLED else None
+_host = socket.gethostname() if ENABLED or FIRST_TOKEN else None
+
+
+def _in_sample(native_id):
+    return blake2b(str(native_id).encode(), digest_size=1).digest()[0] < 256 // STRIDE
 
 
 def selected(native_id):
-    return ENABLED and blake2b(str(native_id).encode(), digest_size=1).digest()[0] < 256 // STRIDE
+    return ENABLED and _in_sample(native_id)
 
 
 def emit(event, **fields):
     global _pid, _epoch, _rows
-    if not ENABLED:
+    if not (ENABLED or FIRST_TOKEN):
         return
     with _lock:
         pid = os.getpid()
@@ -54,6 +60,93 @@ def rpc(request_id, client_id, trace_headers):
     headers = trace_headers or {}
     emit("rpc", requestId=request_id, clientId=int(client_id),
          traceparent=headers.get("traceparent"), timestampNs=monotonic_ns())
+
+
+def _clock_scope():
+    if not FIRST_TOKEN:
+        return None
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        return f"{_host}/{boot}/{os.readlink('/proc/self/ns/time')}"
+    except OSError:
+        return None
+
+
+FIRST_TOKEN_CLOCK = _clock_scope()
+
+
+def first_token_imported(req, tokens):
+    if req.py_client_id is None or len(tokens) != 1 or not _in_sample(int(req.py_client_id)):
+        return
+    emit("firstTokenImport", clientId=int(req.py_client_id), nativeId=int(req.request_id),
+         tokenId=int(tokens[0]), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+
+
+class FirstTokenRpc:
+    def __init__(self, request_id, client_id, traceparent, prefill):
+        self.keys = dict(requestId=request_id, clientId=client_id, traceparent=traceparent, clock=FIRST_TOKEN_CLOCK)
+        self.prefill = prefill
+        self.engine_seen = False
+        self.updates_after_first_token = 0
+        self.token_seen = False
+        self.text_seen = False
+
+    def result(self, result):
+        if self.prefill:
+            return
+        if self.engine_seen:
+            self.updates_after_first_token += 1
+            return
+        for output in result.outputs:
+            if output.index == 0 and output.token_ids:
+                self.engine_seen = True
+                emit("firstTokenEngineResult", **self.keys, timestampNs=monotonic_ns(),
+                     tokenId=int(output.token_ids[0]))
+                return
+
+    def before_yield(self, response, holdback=None):
+        if self.prefill:
+            if self.token_seen or not response.HasField("prefill_ready"):
+                return
+            self.token_seen = True
+            session = response.prefill_ready.kv_session
+            values = session.attributes_struct.fields.get("first_gen_tokens")
+            members = list(values.list_value.values) if values is not None else []
+            first = (int(members[0].number_value) if len(members) == 1 and
+                     members[0].WhichOneof("kind") == "number_value" else None)
+            emit("firstTokenHandoff", **self.keys, timestampNs=monotonic_ns(),
+                 tokenId=first, contextId=session.session_id)
+            return
+        if ((self.token_seen and self.text_seen) or not response.HasField("token") or
+                response.token.output_index != 0):
+            return
+        output = response.token
+        if not self.token_seen and output.tokens:
+            self.token_seen = True
+            emit("firstTokenRpcYield", **self.keys, timestampNs=monotonic_ns(), tokenId=int(output.tokens[0].token_id),
+                 carriesText=bool(output.text), holdbackTokens=holdback, laterEngineUpdates=self.updates_after_first_token)
+        if not self.text_seen and output.text:
+            self.text_seen = True
+            emit("firstTokenRpcText", **self.keys, timestampNs=monotonic_ns(), carriesTokenIds=bool(output.tokens))
+
+
+def first_token_rpc(request_id, client_id, trace_headers, params, *, received_at):
+    if params is None or params.request_type not in ("context_only", "generation_only"):
+        return None
+    traceparent = (trace_headers or {}).get("traceparent")
+    if not traceparent:
+        return None
+    prefill = params.request_type == "context_only"
+    client_id = int(client_id)
+    if not prefill and not _in_sample(client_id):
+        return None
+    probe = FirstTokenRpc(request_id, client_id, traceparent, prefill)
+    if not prefill:
+        tokens = params.first_gen_tokens or []
+        emit("firstTokenHandoffReceive", **probe.keys, timestampNs=received_at,
+             tokenId=int(tokens[0]) if len(tokens) == 1 else None,
+             contextId=str(params.ctx_request_id) if params.ctx_request_id is not None else None)
+    return probe
 
 
 def context_rows(scheduled):

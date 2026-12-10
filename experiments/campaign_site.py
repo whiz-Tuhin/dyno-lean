@@ -1375,6 +1375,13 @@ def snapshot(state: Path) -> dict:
                                                "release gain unresolved"),
                                     "state": "CHECKED", "collection": "Archive and pinned source fixture",
                                     **recorded_receipt(origin_receipt)})
+        first_token_tap = "glm-c640-first-token-tap-qualification.json"
+        tap = read(campaign_dashboard.RESULTS / first_token_tap).get("firstTokenTapFixture", {})
+        if tap.get("stockChunksPreserved") is True and tap.get("differentClockRejected") is True:
+            hardware_checks.append({"title": "GLM-5.3 first-token capture packet",
+                                    "status": "Pinned OpenEngine formatter fixture · a stop sequence held the first chunk until the next update · live GB300 capture pending",
+                                    "state": "CHECKED", "collection": "Pinned source fixture and sealed packet",
+                                    **recorded_receipt(first_token_tap)})
         if glm_probe.get("reason") == "prefill_pool_timing_checked":
             hardware_checks.append({"title": "GLM-5.3 prefill KV trace qualification",
                                     "status": "CPU fixture with pinned pool methods · live GLM trace pending",

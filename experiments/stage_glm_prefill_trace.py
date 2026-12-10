@@ -18,6 +18,12 @@ PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
 GRAPH_LAUNCH_PROBE = "tensorrt_llm/dyno_lean_glm_graph_launch_marker.py"
 MOVER = "kv_pool/mover/nixl.py"
 TRANSFER_ENV = "DYNO_LEAN_GLM_NATIVE_TRANSFERS"
+FIRST_TOKEN_ENV = "DYNO_LEAN_GLM_FIRST_TOKEN"
+FIRST_TOKEN_DEPENDENCIES = {
+    "streaming.py": "e5e76917cd633661420cabffc08d2a1c09c70ce74025e725c041c9716bef3c62",
+    "formatting.py": "f963631b42ffd63b712498c57de43f9b59dfd723a0ff0eac8d7fe5d934b35715",
+    "disagg.py": "3d743f8c94411ee2b55ab0777739689afc11f2515c7baaed6e9d650d5b5db097",
+}
 SOURCES = {
     EXECUTOR: "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c",
     ADAPTER: "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
@@ -37,6 +43,21 @@ SCHEDULED = "        return scheduled_batch, iter_stats"
 WORKSPACE_GATE = ("        scheduled_context_requests = self._cap_context_by_total_kv_len(\n"
                   "            scheduled_context_requests)")
 RPC = "        local_request.bind_engine(result_handle)"
+RPC_SUBMIT = "        try:\n            result_handle = self._llm.generate_async("
+RPC_FORMAT = "                responses = _format_result(result, format_state)"
+RPC_YIELD = "                    watchdog.pending()\n                    yield resp\n                    watchdog.delivered()"
+IMPORT_TOKEN = "            _import_first_gen_tokens(req, beam_width)"
+FIRST_TOKEN_GRPC_PATCHES = (
+    (RPC_SUBMIT, "        received_at = dyno_trace.monotonic_ns() if dyno_trace.FIRST_TOKEN else None\n" + RPC_SUBMIT),
+    (RPC, RPC + "\n        first_token = (dyno_trace.first_token_rpc(\n"
+                "            request_id, result_handle.request_id, trace_headers, disaggregated_params, received_at=received_at\n"
+                "        ) if dyno_trace.FIRST_TOKEN else None)"),
+    (RPC_FORMAT, "                if first_token is not None:\n                    first_token.result(result)\n" + RPC_FORMAT),
+    (RPC_YIELD, "                    if first_token is not None:\n"
+                "                        first_token.before_yield(resp, format_state.token_holdback)\n" + RPC_YIELD),
+)
+FIRST_TOKEN_EXECUTOR_PATCH = (IMPORT_TOKEN, IMPORT_TOKEN + "\n            if dyno_trace.FIRST_TOKEN:\n"
+                                                          "                dyno_trace.first_token_imported(req, first_gen_tokens)")
 SLOT_WAIT = "                ready.synchronize()\n                t0 = time.monotonic()"
 POOL_READ = "                nbytes = self._read(grant, dst)"
 PEER_GROUP_START = "                t0 = time.monotonic()\n                if r == me:"
@@ -195,12 +216,19 @@ def mirror_package(source, destination, replacements):
             mirror_package(entry, target, under_entry)
 
 
-def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False):
+def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
     if graph_launch_streams:
         patches[EXECUTOR] += ORDERING_WAIT_PATCHES
+    if first_token:
+        directory = (source / GRPC).parent
+        if any(sha256((directory / name).read_bytes()).hexdigest() != digest
+               for name, digest in FIRST_TOKEN_DEPENDENCIES.items()):
+            raise ValueError("first-token capture requires the pinned OpenEngine streaming and handoff sources")
+        patches[GRPC] += FIRST_TOKEN_GRPC_PATCHES
+        patches[EXECUTOR] += (FIRST_TOKEN_EXECUTOR_PATCH,)
     if mover is not None:
         source_hashes[MOVER] = MOVER_SHA256
         originals[MOVER] = mover.read_bytes()
@@ -227,6 +255,8 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         dest.write_bytes(raw)
     manifest = {"sourceRevision": REVISION, "sourceSha256": source_hashes,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
+    if first_token:
+        manifest["firstTokenDependencySha256"] = FIRST_TOKEN_DEPENDENCIES
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest
 

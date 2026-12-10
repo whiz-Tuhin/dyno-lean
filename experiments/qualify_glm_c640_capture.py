@@ -19,7 +19,7 @@ from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import seconds_ns
 from .prepare_glm_c640_capture import CLIENT_BOOTSTRAP, PHASES, read_baseline, recipes
-from .stage_glm_prefill_trace import GRPC
+from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC
 
 
 MODULE = "tensorrt_llm.grpc.openengine.servicer"
@@ -36,15 +36,23 @@ def source_file(parent, contents):
     return path
 
 
-def loader_fixture(template):
+def loader_fixture(template, *, first_token=False):
     tag = "__DYNO_LEAN_MANIFEST_SHA256__"
     original, patched = b"selected_value = 'stock'\n", b"selected_value = 'capture'\n"
     with TemporaryDirectory(prefix="dyno-glm-import-") as temp:
         root = Path(temp)
         installed = source_file(root / "site-packages", original)
         replacement = source_file(root / "overlay", patched)
-        manifest = json_bytes({"sourceSha256": {GRPC: sha256(original).hexdigest()},
-                               "overlaySha256": {GRPC: sha256(patched).hexdigest()}})
+        manifest = {"sourceSha256": {GRPC: sha256(original).hexdigest()},
+                    "overlaySha256": {GRPC: sha256(patched).hexdigest()}}
+        if first_token:
+            dependencies = {}
+            for name in FIRST_TOKEN_DEPENDENCIES:
+                content = f"# fixture {name}\n".encode()
+                installed.with_name(name).write_bytes(content)
+                dependencies[name] = sha256(content).hexdigest()
+            manifest["firstTokenDependencySha256"] = dependencies
+        manifest = json_bytes(manifest)
         (root / "overlay/manifest.json").write_bytes(manifest)
         boot = root / "bootstrap"
         boot.mkdir()
@@ -53,7 +61,9 @@ def loader_fixture(template):
         path = f"{boot}:{root / 'site-packages'}"
 
         def run(enabled):
-            return subprocess.run(command, env={**os.environ, "PYTHONPATH": path, "DYNO_LEAN_GLM_PREFILL_TRACE": enabled,
+            return subprocess.run(command, env={**os.environ, "PYTHONPATH": path,
+                                                "DYNO_LEAN_GLM_PREFILL_TRACE": "0" if first_token else enabled,
+                                                FIRST_TOKEN_ENV: enabled if first_token else "0",
                                                 "DYNO_LEAN_GLM_TRACE_SCOPE": "glm-c640-fixture", "SLURM_JOB_ID": "48819"},
                                   text=True, capture_output=True, timeout=15)
 
@@ -71,12 +81,19 @@ def loader_fixture(template):
         if (not drift.returncode or "installed worker file differs" not in drift.stderr or not corrupted.returncode
                 or "overlay file differs" not in corrupted.stderr):
             raise ValueError("startup import did not reject changed source and replacement bytes")
+        if first_token:
+            replacement.write_bytes(patched)
+            installed.with_name("streaming.py").write_text("# modified formatter\n")
+            changed_formatter = run("1")
+            if not changed_formatter.returncode or "OpenEngine first-token source dependencies differ" not in changed_formatter.stderr:
+                raise ValueError("first-token loader did not reject formatter drift")
     return {"isolatedPatch": True, "installedPathPreserved": True, "allocationAndHostScopeChecked": True,
             "driftedWheelRejected": True,
-            "driftedOverlayRejected": True, "fixtureScope": "ordinary Python startup and stand-in wheel files"}
+            "driftedOverlayRejected": True, "fixtureScope": "ordinary Python startup and stand-in wheel files",
+            **({"driftedOpenEngineDependencyRejected": True} if first_token else {})}
 
 
-def qualify(packet, baseline_path):
+def qualify(packet, baseline_path, *, source=None):
     manifest = json.loads((packet / "packet.json").read_bytes())
     for name, digest in manifest["fileSha256"].items():
         if sha256((packet / name).read_bytes()).hexdigest() != digest:
@@ -89,6 +106,7 @@ def qualify(packet, baseline_path):
     phase_relative = manifest.get("profileWindowBasis") == "agentx-profiling-phase"
     graph_streams = manifest.get("graphLaunchStreamMarkers", False)
     capture_sends = "httpSendJournal" in manifest
+    capture_first_token = manifest.get("firstTokenTracePhase") == "host-trace"
     if has_catalog and not observe_transfers:
         raise ValueError("the reader catalog requires transfer observations")
     if capture_sends and manifest["httpSendJournal"] != SENDS_DIR:
@@ -108,13 +126,24 @@ def qualify(packet, baseline_path):
     tail = configs["host-trace"]["roles"]["prefill"]["env"]["PYTHONPATH"].partition(":")[2]
     expected = recipes(baseline, PurePosixPath(manifest["mountedPacket"]), delay, duration, tail,
                        observe_transfers=observe_transfers, observe_reader_events=has_catalog or graph_streams,
-                       phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends)
+                       phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends,
+                       capture_first_token=capture_first_token)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
     counterexample["roles"]["decode"]["env"]["TLLM_SPEC_DECODE_FORCE_NUM_ACCEPTED_TOKENS"] = "3.7"
     if counterexample == expected["gpu-profile"]:
         raise ValueError("changed accepted-draft setting was accepted")
+    first_token_check = {}
+    if capture_first_token:
+        from .qualify_glm_first_token_tap import tap_fixture
+
+        overlay = json.loads((packet / "overlay/manifest.json").read_bytes())
+        if source is None or overlay.get("firstTokenDependencySha256") != FIRST_TOKEN_DEPENDENCIES:
+            raise ValueError("first-token qualification requires the pinned streaming source tree")
+        first_token_check = {"firstTokenTracePhase": "host-trace", "firstTokenTapFixture": tap_fixture(packet, source),
+                             "firstTokenOverlayManifestSha256": manifest["fileSha256"]["overlay/manifest.json"],
+                             "firstTokenDependencySha256": FIRST_TOKEN_DEPENDENCIES}
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],
@@ -123,15 +152,17 @@ def qualify(packet, baseline_path):
             "matchedServingAndWorkload": True, "acceptedDraftSettingDriftRejected": True,
             **({"phaseOffsetNs": seconds_ns(delay)} if phase_relative else {}),
             **({"httpCaptureArms": list(PHASES)} if capture_sends else {}),
-            "profileDurationSecs": duration, "loader": loader_fixture(template), **window_check}
+            "profileDurationSecs": duration, "loader": loader_fixture(template, first_token=capture_first_token),
+            **window_check, **first_token_check}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("packet", "baseline", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--source", type=Path, help="pinned TensorRT-LLM source tree for first-token replay")
     args = parser.parse_args()
-    args.output.write_bytes(json_bytes(qualify(args.packet, args.baseline)))
+    args.output.write_bytes(json_bytes(qualify(args.packet, args.baseline, source=args.source)))
 
 
 if __name__ == "__main__":

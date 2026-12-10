@@ -19,6 +19,7 @@ TRACE_MODULES = {
     "tensorrt_llm.grpc.openengine.servicer": "tensorrt_llm/grpc/openengine/servicer.py",
 }
 MARKERS = "tensorrt_llm.dyno_lean_glm_prefill"
+FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
 HELPERS = {MARKERS: PROBE}
 if os.environ.get("DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS") == "1":
@@ -72,6 +73,12 @@ class Overlay(MetaPathFinder):
                 if (spec is None or not spec.origin
                         or sha256(Path(spec.origin).read_bytes()).hexdigest() != manifest["sourceSha256"][relative]):
                     raise ValueError("the installed worker file differs from the pinned TensorRT-LLM source")
+                if FIRST_TOKEN and fullname == "tensorrt_llm.grpc.openengine.servicer":
+                    expected = manifest["firstTokenDependencySha256"]
+                    if set(expected) != {"streaming.py", "formatting.py", "disagg.py"} or any(
+                            sha256(Path(spec.origin).with_name(name).read_bytes()).hexdigest() != digest
+                            for name, digest in expected.items()):
+                        raise ValueError("OpenEngine first-token source dependencies differ from the sealed packet")
                 spec.loader = SealedSource(fullname, spec.origin, replacement)
         except (KeyError, OSError, ValueError) as error:
             # Raising from a targeted import fails the worker. An exception from sitecustomize itself can be ignored.
@@ -84,7 +91,7 @@ class Overlay(MetaPathFinder):
         return spec
 
 
-if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or OVERLAP_MODE is not None:
+if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or FIRST_TOKEN or OVERLAP_MODE is not None:
     # The TRT-LLM MPI launcher can forward role environment as literals. Compute the scope inside the worker.
     prefix = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE", "glm-c640")
     job = os.environ.get("SLURM_JOB_ID", "local")

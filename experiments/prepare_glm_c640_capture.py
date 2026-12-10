@@ -15,7 +15,7 @@ from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import NS, PHASE_LOG, seconds_ns
-from .stage_glm_prefill_trace import REVISION, TRANSFER_ENV, stage
+from .stage_glm_prefill_trace import FIRST_TOKEN_ENV, REVISION, TRANSFER_ENV, stage
 
 
 BASELINE_SHA = "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99"
@@ -54,7 +54,8 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
-            observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False):
+            observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
+            capture_first_token=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -65,6 +66,12 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                    DYNO_LEAN_GLM_PREFILL_NVTX="1" if phase == "gpu-profile" else "0")
         if observe_transfers:
             env[TRANSFER_ENV] = "1"
+        if capture_first_token and phase == "host-trace":
+            env[FIRST_TOKEN_ENV] = "1"
+            decode_env = config["roles"]["decode"]["env"]
+            previous = decode_env.get("PYTHONPATH", pythonpath_tail)
+            decode_env.update(PYTHONPATH=f"{PROFILE_ROOT}/bootstrap" + (f":{previous}" if previous else ""),
+                              DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640", **{FIRST_TOKEN_ENV: "1"})
     for phase, config in by_phase.items():
         phase_clock = phase == "gpu-profile" and phase_relative
         if capture_sends or phase_clock:
@@ -128,6 +135,7 @@ def prepare(args):
     phase_relative = getattr(args, "from_benchmark_phase", False)
     graph_launch_streams = getattr(args, "graph_launch_streams", False)
     capture_sends = getattr(args, "capture_sends", False)
+    capture_first_token = getattr(args, "capture_first_token", False)
     if not phase_relative and delay_ns % NS:
         raise ValueError("fractional offsets require the benchmark phase clock")
     delay = format(Decimal(delay_ns) / NS, "f") if delay_ns % NS else delay_ns // NS
@@ -148,9 +156,11 @@ def prepare(args):
     configs = recipes(baseline, args.mounted_packet, delay, args.duration_secs, args.pythonpath_tail,
                       observe_transfers=mover is not None,
                       observe_reader_events=catalog is not None or graph_launch_streams,
-                      phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends)
+                      phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
+                      capture_first_token=capture_first_token)
     args.output.mkdir(parents=True, exist_ok=False)
-    stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams)
+    stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams,
+          first_token=capture_first_token)
     if window is not None:
         (args.output / "profile-window.json").write_bytes(json_bytes(window))
     if catalog is not None:
@@ -187,6 +197,7 @@ if destination := http or phase:
               "nativeTransferObservations": mover is not None,
               **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
+              **({"firstTokenTracePhase": "host-trace"} if capture_first_token else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 
@@ -205,6 +216,7 @@ def main():
     parser.add_argument("--from-benchmark-phase", action="store_true", help="start the GPU capture relative to native AgentX profiling")
     parser.add_argument("--graph-launch-streams", action="store_true", help="mark host graph launches and collect CUDA event completion")
     parser.add_argument("--capture-sends", action="store_true", help="record native HTTP sends in every benchmark stage")
+    parser.add_argument("--capture-first-token", action="store_true", help="record first-token OpenEngine boundaries in the host trace")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 
