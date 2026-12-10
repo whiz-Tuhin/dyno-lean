@@ -2655,6 +2655,15 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"Full-request and per-step gates checked · {launch['layout']} on "
                                            f"{launch['allocatedGpus']} GB300 GPUs per arm · live submission pending"),
                                 **recorded_receipt(store_observer_receipt)})
+    sglang_reference_receipt = "gb300-sglang-qwen8b-compact-reference-stage.json"
+    sglang_reference = read(campaign_dashboard.RESULTS / sglang_reference_receipt)
+    if (sglang_reference.get("checks", {}).get("stagedCudaDevicesChecked")
+            and sglang_reference["checks"].get("tokenDriftWithheldReference")):
+        hardware_checks.append({"title": "SGLang Qwen3-8B mixed-length eager reference",
+                                "state": "STAGED", "collection": "Sealed inputs and scripted CPU checks",
+                                "status": (f"{sglang_reference['referenceOffers']} reference prompts · "
+                                           f"{sglang_reference['holdoutOffers']} mixed offers · GB300 reference submission pending"),
+                                **recorded_receipt(sglang_reference_receipt)})
     activity_receipt = "gb300-archived-decode-device-activity.json"
     activity_captures = read(campaign_dashboard.RESULTS / activity_receipt).get("captures", [])
     if len(activity_captures) == 4 and all(

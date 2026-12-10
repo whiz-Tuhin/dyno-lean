@@ -1,0 +1,27 @@
+{
+  "checks": {
+    "bodyChangeRejected": true,
+    "isolatedFixtureCompletions": 96,
+    "overlappingCompletionRejected": true,
+    "rawBodyDigestsMatchedStagedClient": 768,
+    "stagedCudaDevicesChecked": true,
+    "tokenDriftWithheldReference": true
+  },
+  "holdoutOffers": 720,
+  "holdoutOffersSha256": "3c99dbdaf4d1e77685c2b5a6adf66c4e4d3fe58c5396c5fd7273050de7b30a9d",
+  "inputsManifestSha256": "f0b14fbb22ca17ec46e1874e63cff24db59424d0a4530a1b4ba2090c4813addb",
+  "kind": "gb300-sglang-qwen8b-compact-holdout-reference-stage",
+  "kvTokensPerWorker": 131072,
+  "measurementScope": "offline sealing, scripted capture readback and mocked launch sequencing",
+  "nextGate": "Run the sealed eager packet on GB300 and retain two isolated same-backend completions per reference prompt.",
+  "referenceCudaDevices": {
+    "baseline": "0",
+    "routerOnly": "1"
+  },
+  "referenceOffers": 48,
+  "referencePlanSha256": "d6a6ad5d383925b3988de90bfcb92b715c6760778f556cc12215aa7b77d8e1a5",
+  "schemaVersion": 1,
+  "sourcePlanSha256": "8a5fddc06085356dba884e06420d211f2fde68ebd56ddc94f9e1ce19ae1d3bd1",
+  "state": "staged",
+  "windowUs": 25500000
+}

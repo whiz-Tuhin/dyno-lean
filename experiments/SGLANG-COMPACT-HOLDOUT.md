@@ -44,9 +44,19 @@ Generate the 720-offer order by sorting the 48 source IDs separately on each zer
 
 This produces 432 clustered offers and 288 tail offers, averaging 30 requests/s across the 24 scheduled seconds. The 18-request clusters give the two-worker setup opportunities to realize logical batches of nine. The actual routing and decoder determine whether those shapes occur. Persist the exact 720-row plan before starting any comparison.
 
+The reference packet builder now seals these 720 offers and the 48 distinct eager requests. Each row carries the prompt token digest and the literal HTTP request digest emitted by the staged client. It also seals the checkpoint file digests from job 4093646, the SGLang 0.5.19 image, and the Dynamo wheel inputs from the measured SGLang campaign. The local launch rehearsal verified two sequential eager starts on separate visible GPUs. The scripted readback qualified 96 exact, isolated completions. It rejected an altered body and a completion outside its isolation interval, and withheld the final holdout inputs when one baseline output changed. The reference packet awaits a GB300 allocation. [Reference stage and local verification](results/gb300-sglang-qwen8b-compact-reference-stage.json)
+
+```sh
+python3 -B -m experiments.prepare_sglang_qwen8b_holdout \
+  --base <checked-sglang-4082976-packet> --source <checked-qwen8b-4093646-plan.json> \
+  --output .lake/gb300-sglang-qwen8b-compact-reference
+```
+
 ### Establish the serving reference and run the pair
 
 On one bounded reference job, start two fresh SGLang eager workers sequentially on different GPUs, with one active worker per isolated pass. Use the same checkpoint, image, client request bodies and fixed eager worker settings as the serving baseline. After a separate warmup, offer the 48 distinct bodies at one-second spacing with a single client lane. Verify from the capture timestamps that each request finishes before the next one starts. Require both passes to complete all 48 bodies with the exact requested token count and identical ordered completion token IDs. Seal the completed token vectors, body hashes, checkpoint manifest, capture digests and both launch receipts, then attach each reference hash to its 15 scheduled offers. The fresh SGLang receipt supplies the token truth. [Existing same-backend reference pattern](prepare_sglang_loaded.py) · [Existing isolated-reference verifier](collect_qwen8b_reference.py)
+
+Run `check_sglang_qwen8b_reference` on the allocation capture before staging the matched pair. Its Lean comparison checks the scored ledgers, while the native readback separately checks the fixed KV pool and eager worker configuration. It writes `checked-holdout-offers.json` only if the two isolated starts produce the same full token sequences. [SGLang reference verifier](check_sglang_qwen8b_reference.py)
 
 Run one six-start ABBA and one six-start BAAB job on disjoint exclusive four-GPU GB300 nodes, with two active workers per cell. Each job begins with two identical eager calibration starts, then runs the four eager/compact comparison starts in its sealed order. Preserve the original per-request SLOs of 150 ms TTFT, 30 ms mean ITL and 400 ms response time. Use the 25.5-second capture window for the longer offered trace. Execute the same immutable plan, including the predeclared input/output and cluster/tail strata, in every arm. Three bounded allocations cover the reference and the pair. The prior serving pair took 5m56s per job in Slurm. The longer windows add 90 seconds of measurement per order, before any additional 8B model loading time. Plan for a 16-minute allocation per job, including the reference. [Existing serving launch and gates](SGLANG-COMPACT-SERVING.md)
 
