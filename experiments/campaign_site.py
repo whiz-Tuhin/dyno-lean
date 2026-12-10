@@ -1706,9 +1706,15 @@ def snapshot(state: Path) -> dict:
         if (tracker["collection"] == "checked" and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
             receipt = read(path)
-            deltas = [row["firstTokenP90SavedNs"] / 1e6 for row in receipt["pairs"] if row["load"] == "burst"]
-            label = (f"{receipt['status'].replace('_', ' ')} · signed burst first-token p90 savings "
-                     f"{min(deltas):.1f} to {max(deltas):.1f} ms")
+            burst_savings = [row["firstTokenP90SavedNs"] / 1e6 for row in receipt["pairs"] if row["load"] == "burst"]
+            serial_changes = [-row["firstTokenP90SavedNs"] / 1e6 for row in receipt["pairs"] if row["load"] == "serial"]
+            response_changes = [(row["idle4"]["responseP90Ns"] - row["stock"]["responseP90Ns"]) / 1e6
+                                for row in receipt["pairs"]]
+            passing_pairs = receipt["leanVerdict"]["details"]["passingPairs"]
+            label = (f"{receipt['status'].replace('_', ' ')} · {passing_pairs}/{len(receipt['pairs'])} pairs passed · "
+                     f"burst first-token p90 savings {min(burst_savings):.1f} to {max(burst_savings):.1f} ms · "
+                     f"maximum serial first-token and full-response p90 changes "
+                     f"{max(serial_changes):+.1f} and {max(response_changes):+.1f} ms")
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
