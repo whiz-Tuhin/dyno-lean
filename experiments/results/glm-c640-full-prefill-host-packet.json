@@ -1,0 +1,55 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12,
+    "prefillWorkers": 4,
+    "ranksPerPrefillWorker": 4
+  },
+  "archivedConfigSha256": "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99",
+  "archivedSlurmJobId": "48819",
+  "capturePhaseSchemaChecked": [
+    "stock-before",
+    "host-trace",
+    "gpu-profile",
+    "stock-after"
+  ],
+  "expectedProfiledOffers": 92272,
+  "expectedWarmupOffers": 7085,
+  "gpuCapture": {
+    "durationSeconds": 180,
+    "eventsPerProcess": 100000,
+    "graphLaunchStreamMarkers": true,
+    "nvtx": true,
+    "offsetAfterMeasuredStartNs": 300615316540,
+    "selectedControlIds": 43,
+    "stride": 8
+  },
+  "hostCapture": {
+    "eventsPerProcess": 800000,
+    "nvtx": false,
+    "selectedControlIds": 256,
+    "stride": 1
+  },
+  "httpSendJournalInAllArms": true,
+  "identicalStockControls": true,
+  "inputManifestSha256": "e46c419ffe0c6e854f7e04784d4d2236a8e0b740f8d1e2fb9981575474f4fa04",
+  "kind": "glm-c640-full-prefill-host-packet",
+  "nativeFixture": {
+    "callsPreserved": 15,
+    "leanVerdict": "prefill_pool_timing_checked",
+    "observedTransfers": 6,
+    "rejectionControls": {
+      "byteCountChanged": "invalid_prefill_pool_timing",
+      "pendingBeforeSubmit": "invalid_prefill_pool_timing",
+      "terminalOutsideRead": "invalid_prefill_pool_timing"
+    },
+    "sha256": "57ab3b5f4234e1e84a436b3893bc8cf29ff0f975f35cd28cfb3368c6dfe2a8a6"
+  },
+  "qualificationSha256": "a72c9412c7b3672af20a414ac45756e3e693be110b42620f21d0f1bf742f9e66",
+  "schemaVersion": 1,
+  "scope": "Sealed stock-side recipes and a pinned NIXL fixture using CPU stand-in transfer handles. Hardware capture pending.",
+  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "srtSourceRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
+  "status": "recipe_schema_checked"
+}

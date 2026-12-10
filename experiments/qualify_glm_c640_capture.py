@@ -6,10 +6,13 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path, PurePosixPath
+import runpy
 import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import yaml
 
@@ -20,9 +23,10 @@ from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import seconds_ns
 from .prepare_glm_c640_capture import (
-    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, checked_sidecar_pair, read_baseline, recipes,
+    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair,
+    read_baseline, recipes,
 )
-from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC
+from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC, PROBE
 
 
 MODULE = "tensorrt_llm.grpc.openengine.servicer"
@@ -96,6 +100,27 @@ def loader_fixture(template, *, first_token=False):
             **({"driftedOpenEngineDependencyRejected": True} if first_token else {})}
 
 
+def check_prefill_host_recorder(packet, configs):
+    readback = {}
+    for phase in ("host-trace", "gpu-profile"):
+        environment = {name: str(value) for name, value in configs[phase]["roles"]["prefill"]["env"].items()}
+        logger = SimpleNamespace(info=lambda _: None)
+        with patch.dict(os.environ, environment, clear=True), patch.dict(sys.modules, {
+            "tensorrt_llm.logger": SimpleNamespace(logger=logger),
+        }):
+            probe = runpy.run_path(str(packet / "overlay" / PROBE))
+        if not probe["ENABLED"] or not probe["NATIVE_TRANSFERS"] or probe["FIRST_TOKEN"]:
+            raise ValueError("prefill capture changed the observer or enabled the token recorder")
+        readback[phase] = {"stride": probe["STRIDE"], "eventsPerProcess": probe["EVENT_LIMIT"],
+                           "selectedControlIds": sum(probe["selected"](i) for i in range(256)), "nvtx": probe["NVTX"]}
+    if (readback["host-trace"] != {"stride": 1, "eventsPerProcess": PREFILL_HOST_EVENT_LIMIT,
+                                  "selectedControlIds": 256, "nvtx": False}
+            or readback["gpu-profile"]["stride"] != 8 or not readback["gpu-profile"]["nvtx"]
+            or not 0 < readback["gpu-profile"]["selectedControlIds"] < 256):
+        raise ValueError("expected unsampled host capture and a separate sampled GPU profile")
+    return readback
+
+
 def qualify(packet, baseline_path, *, source=None):
     manifest = json.loads((packet / "packet.json").read_bytes())
     for name, digest in manifest["fileSha256"].items():
@@ -113,6 +138,10 @@ def qualify(packet, baseline_path, *, source=None):
     capture_first_content = "firstContentJournal" in manifest
     chain = manifest.get("firstTokenChainCapture")
     sidecar_pair = manifest.get("firstTokenSidecarPair")
+    full_prefill = manifest.get("fullPrefillHostCapture")
+    if full_prefill is not None and (capture_first_token or not observe_transfers or full_prefill != {
+            "stride": 1, "eventsPerProcess": PREFILL_HOST_EVENT_LIMIT}):
+        raise ValueError("full prefill host capture must have its sealed event budget and remain separate from token capture")
     if chain is not None and (not capture_first_token or not capture_first_content or chain != {
             "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
             "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
@@ -143,7 +172,8 @@ def qualify(packet, baseline_path, *, source=None):
                        observe_transfers=observe_transfers, observe_reader_events=has_catalog or graph_streams,
                        phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends,
                        capture_first_token=capture_first_token, capture_first_content=capture_first_content,
-                       capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None)
+                       capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None,
+                       full_prefill_host_capture=full_prefill is not None)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -170,6 +200,7 @@ def qualify(packet, baseline_path, *, source=None):
             **({"phaseOffsetNs": seconds_ns(delay)} if phase_relative else {}),
             **({"httpCaptureArms": list(PHASES)} if capture_sends else {}),
             **({"firstTokenChainCapture": chain} if chain is not None else {}),
+            **({"fullPrefillHostCapture": check_prefill_host_recorder(packet, configs)} if full_prefill is not None else {}),
             "profileDurationSecs": duration, "loader": loader_fixture(template, first_token=capture_first_token),
             **window_check, **first_token_check}
 

@@ -1569,6 +1569,17 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{plan['gpus']} GPUs · concurrency {plan['concurrency']} · "
                                            f"matched sidecars and pinned SRT schema verified{recorder_status}"),
                                 **recorded_receipt(loaded_packet)})
+    full_prefill_packet = "glm-c640-full-prefill-host-packet.json"
+    full_prefill = read(campaign_dashboard.RESULTS / full_prefill_packet)
+    if full_prefill.get("status") == "recipe_schema_checked":
+        allocation = full_prefill["allocation"]
+        host = full_prefill["hostCapture"]
+        hardware_checks.append({"title": "GB300 GLM full-run prefill host trace recipe", "state": "CHECKED",
+                                "collection": "Sealed recipe and CPU fixture · GPU run pending",
+                                "status": (f"{allocation['prefillWorkers']} prefill workers × "
+                                           f"{allocation['ranksPerPrefillWorker']} ranks · unsampled host trace · "
+                                           f"{host['eventsPerProcess']:,} events per process · separate sampled CUDA profile"),
+                                **recorded_receipt(full_prefill_packet)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue

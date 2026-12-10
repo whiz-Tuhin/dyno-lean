@@ -20,14 +20,15 @@ NVTX = ENABLED and os.environ.get("DYNO_LEAN_GLM_PREFILL_NVTX") == "1"
 GRAPH_LAUNCH_STREAMS = NVTX and os.environ.get("DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS") == "1"
 NATIVE_TRANSFERS = ENABLED and os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1"
 FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
-STRIDE = 8
-FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", STRIDE)) if FIRST_TOKEN else STRIDE
-if not 1 <= FIRST_TOKEN_STRIDE <= 256:
-    raise ValueError("first-token sample stride must be between 1 and 256")
+STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED else 8
+FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
+if not 1 <= STRIDE <= 256 or not 1 <= FIRST_TOKEN_STRIDE <= 256:
+    raise ValueError("GLM trace sample strides must be between 1 and 256")
 WORKSPACE_STRIDE = 64
-EVENT_LIMIT = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT", "100000")) if FIRST_TOKEN else 100_000
+limit_env = "DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT" if FIRST_TOKEN else "DYNO_LEAN_GLM_PREFILL_EVENT_LIMIT"
+EVENT_LIMIT = int(os.environ.get(limit_env, "100000")) if ENABLED or FIRST_TOKEN else 100_000
 if not 1 <= EVENT_LIMIT <= 1_000_000:
-    raise ValueError("first-token recorder event limit must be between 1 and 1000000")
+    raise ValueError("GLM trace event limit must be between 1 and 1000000")
 _lock = Lock()
 _pid = None
 _epoch = None

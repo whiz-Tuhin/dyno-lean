@@ -33,6 +33,7 @@ CLIENT_BOOTSTRAP = "phase-client-bootstrap"
 PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
 NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"
 FIRST_TOKEN_CHAIN_EVENT_LIMIT = 600_000
+PREFILL_HOST_EVENT_LIMIT = 800_000
 
 
 def read_baseline(path):
@@ -61,7 +62,8 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
-            capture_first_token=False, capture_first_content=False, capture_first_token_chain=False, matched_sidecars=False):
+            capture_first_token=False, capture_first_content=False, capture_first_token_chain=False,
+            matched_sidecars=False, full_prefill_host_capture=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -72,6 +74,8 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                    DYNO_LEAN_GLM_PREFILL_NVTX="1" if phase == "gpu-profile" else "0")
         if observe_transfers:
             env[TRANSFER_ENV] = "1"
+        if full_prefill_host_capture and phase == "host-trace":
+            env.update(DYNO_LEAN_GLM_PREFILL_STRIDE="1", DYNO_LEAN_GLM_PREFILL_EVENT_LIMIT=str(PREFILL_HOST_EVENT_LIMIT))
         if capture_first_token and phase == "host-trace":
             env[FIRST_TOKEN_ENV] = "1"
             decode_env = config["roles"]["decode"]["env"]
@@ -174,6 +178,9 @@ def prepare(args):
     capture_sends = getattr(args, "capture_sends", False)
     capture_first_token_chain = getattr(args, "capture_first_token_chain", False)
     capture_first_token = getattr(args, "capture_first_token", False) or capture_first_token_chain
+    full_prefill_host_capture = getattr(args, "full_prefill_host_capture", False)
+    if full_prefill_host_capture and (capture_first_token or mover is None):
+        raise ValueError("full prefill host capture requires native transfer observations in a separate token-free diagnostic")
     sidecar_directory = getattr(args, "first_token_sidecars", None)
     if sidecar_directory and not capture_first_token_chain:
         raise ValueError("the matched sidecar pair requires first-token chain capture")
@@ -200,7 +207,8 @@ def prepare(args):
                       observe_reader_events=catalog is not None or graph_launch_streams,
                       phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
                       capture_first_token=capture_first_token, capture_first_content=capture_first_token,
-                      capture_first_token_chain=capture_first_token_chain, matched_sidecars=sidecar_pair is not None)
+                      capture_first_token_chain=capture_first_token_chain, matched_sidecars=sidecar_pair is not None,
+                      full_prefill_host_capture=full_prefill_host_capture)
     args.output.mkdir(parents=True, exist_ok=False)
     if sidecar_pair:
         sidecars = args.output / "sidecars"
@@ -266,6 +274,8 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
                                             "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}}
                  if capture_first_token_chain else {}),
               **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
+              **({"fullPrefillHostCapture": {"stride": 1, "eventsPerProcess": PREFILL_HOST_EVENT_LIMIT}}
+                 if full_prefill_host_capture else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 
@@ -289,6 +299,8 @@ def main():
                         help="capture unsampled worker tokens, diagnostic client IDs and HTTP body digests in the host trace")
     parser.add_argument("--first-token-sidecars", type=Path,
                         help="verified ARM64 build receipt and both binaries for the trace and its stock controls")
+    parser.add_argument("--full-prefill-host-capture", action="store_true",
+                        help="record unsampled host prefill and native transfer events in the host-trace arm")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 
