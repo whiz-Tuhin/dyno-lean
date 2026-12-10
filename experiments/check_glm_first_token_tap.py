@@ -101,7 +101,21 @@ def independent_chain(prefill, observed, sources, imported, attempt, offer_token
             "engineResultNs": seen["timestampNs"], "rpcYieldNs": yielded["timestampNs"]}
 
 
-def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow_rejected=False):
+def check_local_release_ceiling(offers, chains, target, lean=LEAN):
+    observed = {chain["offerId"]: chain for chain in chains}
+    if len(observed) != len(chains) or observed.keys() - offers.keys():
+        raise ValueError("clock-local chains do not belong to distinct profiled offers")
+    rows = []
+    for offer, profile in offers.items():
+        stages = profile.get("stages")
+        rows.append({"offerId": offer, "clientTtftNs": profile["clientTtftNs"], "clientTtfoNs": profile.get("clientTtfoNs"),
+                     "decodeIntervalNs": stages["decodeGenerateNs"] if stages else None, "localChain": observed.get(offer)})
+    payload = {"schemaVersion": 1, "kind": "serving-first-token", "targetNs": target, "offers": rows}
+    return check(lean, payload, "accepted" if chains else "inconclusive", command="check-serving-first-token")
+
+
+def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow_rejected=False,
+              release_profile=None):
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected the numeric Slurm job ID of one host-trace arm")
     if (attempts is None) != (bound_tokens is None):
@@ -190,6 +204,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         report["chainLeanVerdict"] = check(lean, payload, expected if chains else "inconclusive",
                                           command="check-serving-first-token-chain")
         report["clientOffersWithBoundFirstWireToken"] = len(bound_tokens)
+    if release_profile is not None:
+        offers, target = release_profile
+        report["clockLocalReleaseCeiling"] = check_local_release_ceiling(offers, chains, target, lean)
     return report
 
 
@@ -202,9 +219,15 @@ def main():
     parser.add_argument("--client-content", type=Path, help="first-content journal directory")
     parser.add_argument("--client-sends", type=Path, help="HTTP body journal directory")
     parser.add_argument("--trace", type=Path, help="native Dynamo OTLP trace JSONL for independent backend attempts")
+    parser.add_argument("--release-target-ns", type=int, help="target for the unchanged-arrivals release-only ceiling")
+    parser.add_argument("--expected-profiled-offers", type=int, help="required full profiled-offer count for target replay")
     args = parser.parse_args()
     client = (args.client_profile, args.client_content, args.client_sends)
     attempts, bound_tokens, content = None, None, None
+    release_profile = None
+    if args.release_target_ns is not None and (args.trace is None or args.release_target_ns <= 0
+                                               or not args.expected_profiled_offers or args.expected_profiled_offers <= 0):
+        parser.error("the release ceiling requires a native trace, a positive target, and the expected profiled-offer count")
     if args.trace is not None and not all(client):
         parser.error("the independent chain requires the profile, first-content and HTTP send journals")
     if any(client):
@@ -219,7 +242,12 @@ def main():
             groups, _ = traces(args.trace, offers)
             correlate(groups, offers, {}, first_token_attempts=attempts)
             del groups
-    record = summarize(read_events(args.log), args.job, attempts=attempts, bound_tokens=bound_tokens)
+            if args.release_target_ns is not None:
+                if len(offers) != args.expected_profiled_offers:
+                    raise ValueError("the archived target replay must include the complete profiled population")
+                release_profile = (offers, args.release_target_ns)
+    record = summarize(read_events(args.log), args.job, attempts=attempts, bound_tokens=bound_tokens,
+                       release_profile=release_profile)
     if content is not None:
         record["clientContent"] = content
     args.output.write_bytes(json_bytes(record))

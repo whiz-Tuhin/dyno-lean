@@ -204,7 +204,7 @@ def checkServingFirstToken (input : Json) : Verdict :=
       ⟨.rejected, "invalid_serving_first_token_evidence", [], none⟩
     else
       let details := ServingTraceTail.firstTokenReplay offers cutoff caps
-      if !(offers.any (·.transfer.isSome)) then
+      if !(offers.any (fun offer => offer.transfer.isSome || offer.localChain.isSome)) then
         ⟨.inconclusive, "no_joined_first_token_path", details, none⟩
       else
         ⟨.accepted, "serving_first_token_replay_checked", details, none⟩

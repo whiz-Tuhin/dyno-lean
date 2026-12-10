@@ -117,6 +117,16 @@ def collect_locked(state, tracker, name):
     job.update(state=slurm, exitCode=exit_code, node=node, elapsed=elapsed, updatedAt=now())
     out = f"{remote}/job-{identifier}"
     local = state / name / identifier
+    if paired and slurm == "RUNNING":
+        try:
+            job["activeArm"] = subprocess.check_output([*ssh_command(),
+                f"if test -s {out}/candidate/capture.json; then printf 'artifacts-written'; "
+                f"elif test -d {out}/candidate; then printf 'candidate'; "
+                f"elif test -s {out}/stock/capture.json; then printf 'stock-written'; "
+                f"elif test -d {out}/stock; then printf 'stock'; else printf 'starting'; fi"],
+                text=True, timeout=3)
+        except subprocess.SubprocessError:
+            job.pop("activeArm", None)
     if slurm == "COMPLETED" and exit_code == "0:0":
         if model:
             members = " ".join(file for file in capture_files(job, model) if file != "inputs.sha256")

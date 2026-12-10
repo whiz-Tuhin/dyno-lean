@@ -1501,6 +1501,12 @@ def snapshot(state: Path) -> dict:
         tracker = read(state / f"{GLM_RUBIN_MODEL_PAIR}.json")
         result_path = state / GLM_RUBIN_MODEL_PAIR / job_id / "result.json"
         label = f"Slurm {job_id} {pair['state'].lower()} · stock and candidate on the same Rubin node"
+        if pair["state"] == "RUNNING" and (arm := tracker.get("activeArm")):
+            progress = {"starting": "preparing model inputs", "stock": "stock arm running",
+                        "stock-written": "stock artifacts written", "candidate": "candidate arm running",
+                        "artifacts-written": "both arms wrote their capture files"}
+            if arm in progress:
+                label = f"Slurm {job_id} running · {progress[arm]}"
         if (tracker["collection"] == "checked" and result_path.is_file()
                 and hashlib.sha256(result_path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
             result = read(result_path)

@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from experiments.check_glm_first_token_tap import check_local_release_ceiling
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
@@ -15,6 +16,21 @@ def attributes(**values):
 
 
 class ModelProvenanceTest(unittest.TestCase):
+    def test_clock_local_ceiling_never_credits_time_before_decode_import(self):
+        offer = {"clientTtftNs": 100, "stages": {"decodeGenerateNs": 60}}
+        chain = {"offerId": "measured", "traceId": "trace", "internalRequestId": "request", "prefillSpanId": "a",
+                 "decodeSpanId": "b", "contextId": "context", "tokenIds": [8] * 7, "prefillClock": "prefill",
+                 "decodeClock": "decode", "prefillResultNs": 1, "prefillHandoffNs": 3, "decodeReceiveNs": 10,
+                 "decodeImportNs": 20, "engineResultNs": 21, "rpcYieldNs": 24}
+        offers = {"measured": offer, "unmeasured": offer}
+        report = check_local_release_ceiling(offers, [chain], 80)["details"]
+        self.assertEqual(report["offersWithClockLocalCeiling"], 1)
+        self.assertEqual(report["p90RemovingJoinedDecodeIntervalsNs"], 40)
+        self.assertEqual(report["directReleaseDecision"]["optimisticP90WithUnobservedJoinedIntervalsNs"], 96)
+        self.assertEqual(report["directReleaseDecision"]["classification"], "optimistic_joined_decode_misses_target")
+        with self.assertRaisesRegex(ValueError, "distinct profiled offers"):
+            check_local_release_ceiling(offers, [{**chain, "offerId": "other"}], 80)
+
     def test_sidecar_pair_requires_token_equality_and_the_expected_chain_control(self):
         digests = {"stock": "1" * 64, "candidate": "2" * 64}
         record = {"schemaVersion": 1, "kind": PAIR_KIND, "slurmJobId": "7", "order": list(digests),

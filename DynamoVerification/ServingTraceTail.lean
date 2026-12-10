@@ -122,6 +122,7 @@ structure FirstTokenOffer where
   clientTtfoNs : Option Nat := none
   decodeIntervalNs : Option Nat := none
   transfer : Option FirstTokenPath := none
+  localChain : Option FirstTokenChain := none
   deriving FromJson
 
 private def FirstTokenPath.valid (path : FirstTokenPath) (offerId : String) (ttft : Nat) : Bool :=
@@ -137,7 +138,9 @@ def FirstTokenOffer.valid (offer : FirstTokenOffer) : Bool :=
   !offer.offerId.isEmpty && offer.clientTtftNs > 0 &&
     offer.clientTtfoNs.all (offer.clientTtftNs ≤ ·) &&
     offer.decodeIntervalNs.all (fun interval => 0 < interval && interval ≤ offer.clientTtftNs) &&
-    offer.transfer.all (fun path => offer.decodeIntervalNs.isSome && path.valid offer.offerId offer.clientTtftNs)
+    offer.transfer.all (fun path => offer.decodeIntervalNs.isSome && path.valid offer.offerId offer.clientTtftNs) &&
+    offer.localChain.all (fun chain => offer.transfer.isNone && offer.decodeIntervalNs.isSome &&
+      chain.offerId == offer.offerId && chain.valid)
 
 private def FirstTokenOffer.modeledAdvance (offer : FirstTokenOffer) : Nat :=
   (offer.transfer.map fun path =>
@@ -145,8 +148,11 @@ private def FirstTokenOffer.modeledAdvance (offer : FirstTokenOffer) : Nat :=
       (path.emitted.earliestNs - max path.imported.latestNs path.fixedReleaseReadyLatestNs)).getD 0
 
 private def FirstTokenOffer.optimisticAdvance (offer : FirstTokenOffer) : Option Nat :=
-  offer.transfer.map fun path => min (offer.decodeIntervalNs.getD 0)
-    (path.emitted.latestNs - max path.imported.earliestNs (path.fixedReleaseReadyEarliestNs.getD 0))
+  let budget := offer.decodeIntervalNs.getD 0
+  match offer.localChain with
+  | some chain => some (min budget (chain.rpcYieldNs - chain.decodeImportNs))
+  | none => offer.transfer.map fun path => min budget
+      (path.emitted.latestNs - max path.imported.earliestNs (path.fixedReleaseReadyEarliestNs.getD 0))
 
 /-- Widening the clock and release bounds cannot lower the optimistic savings. -/
 theorem firstTokenClockAdvanceBounds {emitLo emitHi importLo importHi readyLo readyHi budget : Nat}
@@ -156,6 +162,10 @@ theorem firstTokenClockAdvanceBounds {emitLo emitHi importLo importHi readyLo re
 /-- Emission can only be moved within the observed interval after import. -/
 theorem importedTokenAdvanceBound (emitted imported ready interval : Nat) :
     min interval (emitted - max imported ready) ≤ emitted - imported := by omega
+
+/-- Even with other release conditions cleared, emission after decode import cannot save time before import. -/
+theorem localImportToYieldCeiling {imported release yielded budget : Nat} (afterImport : imported ≤ release) :
+    min budget (yielded - release) ≤ min budget (yielded - imported) := by omega
 
 /-- Adding the delay from first content to first output preserves the measured first-content time. -/
 theorem firstOutputReconstructed {firstContent firstOutput : Nat} (ordered : firstContent ≤ firstOutput) :
@@ -197,6 +207,7 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) (caps : List
   [("offers", toJson offers.length),
    ("joinedDecodeIntervals", toJson (offers.countP (·.decodeIntervalNs.isSome))),
    ("joinedTokenPaths", toJson (offers.countP (·.transfer.isSome))),
+   ("offersWithClockLocalCeiling", toJson (offers.countP (·.localChain.isSome))),
    ("offersWithModeledAdvance", toJson (offers.countP (fun offer => offer.modeledAdvance > 0))),
    ("clientP90Ns", toJson (p90 baseline)),
    ("p90RemovingJoinedDecodeIntervalsNs", toJson (p90 joinedInterval)),
