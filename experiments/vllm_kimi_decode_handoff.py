@@ -61,7 +61,7 @@ def pending(scheduler, request, external_tokens):
     trace.update(decodeEngine=digest(selected.engine_id), pendingNs=monotonic_ns(), externalTokens=external_tokens)
 
 
-def reported(request, output):
+def reported(scheduler, request, output):
     trace = getattr(request, "dyno_lean_decode_handoff", None)
     if not trace:
         return
@@ -69,12 +69,52 @@ def reported(request, output):
         request.dyno_lean_decode_handoff = None
     elif "pendingNs" in trace and "readyNs" not in trace and not request.num_preemptions:
         trace["readyNs"] = monotonic_ns()
+        if not hasattr(scheduler, "dyno_lean_ready"):
+            scheduler.dyno_lean_ready = {}
+        scheduler.dyno_lean_ready[request.request_id] = request
 
 
-def admitted(request):
+def open_turn(scheduler):
+    ready = getattr(scheduler, "dyno_lean_ready", None)
+    if not ready or not (clock := clock_domain()):
+        return None
+    for attempt, request in list(ready.items()):
+        if (scheduler.requests.get(attempt) is not request or not getattr(request, "dyno_lean_decode_handoff", None)
+                or request.num_preemptions):
+            ready.pop(attempt)
+    if not ready:
+        return None
+    engines = {request.dyno_lean_decode_handoff["decodeEngine"] for request in ready.values()}
+    if len(engines) != 1:
+        return None
+    scheduler.dyno_lean_turn_seq = getattr(scheduler, "dyno_lean_turn_seq", 0) + 1
+    engine, = engines
+    return {"seq": scheduler.dyno_lean_turn_seq, "openedNs": monotonic_ns(),
+            "decodeEngine": engine, "clock": clock, "schedulerPid": os.getpid()}
+
+
+def close_turn(scheduler, turn, output, tokens_left, inputs_left, pages_used, preempted):
+    active = len(scheduler.running) + scheduler.num_waiting_for_streaming_input
+    active_left = min(scheduler.max_num_active_reqs, scheduler.max_num_running_reqs) - active
+    pages_left = scheduler.max_prefill_context_pages
+    if pages_left is not None:
+        pages_left = max(0, pages_left - pages_used)
+    row = {"schemaVersion": 1, "phase": "turn", **turn, "sealedNs": monotonic_ns(),
+           "activeLeft": max(0, active_left), "tokensLeft": tokens_left, "inputsLeft": inputs_left,
+           "pagesLeft": pages_left, "hasStockForward": output.total_num_scheduled_tokens > 0,
+           "unpausedNoPreemption": scheduler._pause_state.name == "UNPAUSED" and not preempted}
+    LOGGER.info("%s%s", MARKER, json.dumps(row, separators=(",", ":")))
+
+
+def admitted(scheduler, request, turn, work_tokens, draft_slots, context_pages):
     trace = getattr(request, "dyno_lean_decode_handoff", None)
+    if waiting := getattr(scheduler, "dyno_lean_ready", None):
+        waiting.pop(request.request_id, None)
     if trace and "readyNs" in trace and "admittedNs" not in trace and not request.num_preemptions:
         trace["admittedNs"] = monotonic_ns()
+        if turn and turn["decodeEngine"] == trace["decodeEngine"]:
+            trace["stockTurn"] = {"seq": turn["seq"], "tokens": work_tokens, "inputs": work_tokens + draft_slots,
+                                  "pages": context_pages, "schedulerPid": turn["schedulerPid"]}
 
 
 def first_result(request, tokens, stale, failed):

@@ -13,13 +13,19 @@ WORKER_FIELDS = (*IDENTITY, "clock", "tpRank", "dcpRank", "pid", "returnedNs")
 
 def decode_handoffs(logs, frontend):
     schedulers, workers = defaultdict(list), defaultdict(list)
+    turns = []
     for row in marked_json(logs, MARKER):
         if row.get("schemaVersion") != 1:
             raise ValueError("unsupported Kimi decode handoff record version")
         if row["phase"] == "worker":
             workers[(row["decodeEngine"], row["decodeAttempt"])].append({key: row[key] for key in WORKER_FIELDS})
         elif row["phase"] == "scheduler":
-            schedulers[row["requestId"]].append({key: row[key] for key in SCHEDULER_FIELDS})
+            scheduler = {key: row[key] for key in SCHEDULER_FIELDS}
+            if "stockTurn" in row:
+                scheduler["stockTurn"] = row["stockTurn"]
+            schedulers[row["requestId"]].append(scheduler)
+        elif row["phase"] == "turn":
+            turns.append({key: value for key, value in row.items() if key not in ("phase", "schemaVersion")})
         else:
             raise ValueError("unknown Kimi decode handoff record")
     placements = {trace["request_id"]: (trace.get("worker") or {}).get("decode_worker_id")
@@ -41,4 +47,4 @@ def decode_handoffs(logs, frontend):
             continue
         rank_rows = workers.get((engine, row["decodeAttempt"]), ())
         by_request[request] = {**row, "workers": sorted(rank_rows, key=lambda rank: rank["tpRank"])}
-    return by_request
+    return by_request, turns

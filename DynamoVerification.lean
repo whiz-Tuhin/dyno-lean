@@ -1,5 +1,6 @@
 import DynamoVerification.Artifact
 import DynamoVerification.DecodeCohortPacking
+import DynamoVerification.DecodeAdmissionCapacity
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
 import DynamoVerification.HandoffReplay

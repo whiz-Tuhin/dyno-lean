@@ -67,6 +67,7 @@ def scheduler_output(request_hooks, scheduler_hooks, *, failed=False, selected="
     output = Record(failed_recving={native.request_id} if failed else ())
     statuses = Record(FINISHED_ERROR="failed")
     ns = {"handoff": handoff, "self": scheduler, "request": native, "req": native, "num_external_computed_tokens": 63,
+          "dyno_lean_turn": None, "num_new_tokens": 1, "draft_slots": 4, "context_pages": 1,
           "kv_connector_output": output, "new_token_ids": [9], "output_is_stale": stale, "RequestStatus": statuses}
     with patch.object(handoff, "monotonic_ns", side_effect=(100, 150, 175, 200)):
         exec(request_hooks["remember"], {"handoff": handoff, "native": native, "request": incoming})
@@ -114,7 +115,7 @@ def qualify(source, lean):
                "engineDpRank": 0, "promptTokens": 64, "localCachedTokens": 32, "externalCachedTokens": 0}
 
     def artifact(lines):
-        decoded = decode_handoffs(["\n".join(lines).encode()], frontend)
+        decoded, _ = decode_handoffs(["\n".join(lines).encode()], frontend)
         native = [(PREFILL_MARKER + json.dumps(prefill)).encode()]
         rows, _ = join(frontend, b"", native, {("prefill", 0): (5, 0)}, decode_handoffs=decoded)
         rows[0]["frontendTtftNs"] = 250

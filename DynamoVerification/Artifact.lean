@@ -5,6 +5,7 @@ import DynamoVerification.AffinityTail
 import DynamoVerification.ColdPrefillReplay
 import DynamoVerification.PrefillReuseShadow
 import DynamoVerification.PrefillPoolTiming
+import DynamoVerification.DecodeAdmissionCapacity
 import DynamoVerification.DecodeCohortPacking
 import DynamoVerification.DecodeReadiness
 import DynamoVerification.DecodeWaitAudit
@@ -428,6 +429,18 @@ def checkCohortWaitUpperBound (input : Json) : Verdict :=
     else
       ⟨.accepted, "cohort_wait_upper_bound_checked",
         [("arms", toJson (arms.map (DecodeCohortPacking.waitScreen · limits)))], none⟩
+
+def checkKimiDecodeCapacity (input : Json) : Verdict :=
+  let decoded : Except String (List DecodeAdmissionCapacity.Offer × List DecodeAdmissionCapacity.Turn ×
+      List DecodeAdmissionCapacity.Claim) := do
+    header input "kimi-decode-capacity"
+    return (← field input "offers", ← field input "turns", ← field input "claims")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, turns, claims) =>
+    match DecodeAdmissionCapacity.check offers turns claims with
+    | none => ⟨.rejected, "invalid_kimi_decode_capacity_witness", [], none⟩
+    | some replay => ⟨.accepted, "kimi_decode_capacity_witness_checked", [("replay", replay)], none⟩
 
 def checkGlmArrivalReplay (input : Json) : Verdict :=
   let decoded : Except String (List (List GlmArrivalReplay.Turn) × Nat × List Nat) := do

@@ -2319,6 +2319,15 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Eight receive reports joined to the exact prefill attempt · scheduler intervals "
                                            "checked on one clock · loaded GPU measurements pending"),
                                 **recorded_receipt(decode_handoff_receipt)})
+    capacity_receipt = "kimi-agentx-decode-capacity-fixture.json"
+    capacity = read(campaign_dashboard.RESULTS / capacity_receipt)
+    if (capacity.get("overlappingActiveSlotAndSharedBudgetsRejected") and capacity.get("partialRanksWithheld")
+            and capacity.get("missingTurnPauseAndDuplicateOfferRejected")):
+        hardware_checks.append({"title": "Kimi AgentX earlier decode admission capacity", "state": "CHECKED",
+                                "collection": "Pinned scheduler hooks with scripted stock batches and NIXL readiness",
+                                "status": ("One spare active slot supports one earlier admission · overlapping slot and "
+                                           "batch budget claims rejected · loaded capacity measurements pending"),
+                                **recorded_receipt(capacity_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

@@ -16,6 +16,7 @@ from .glm_fixed_offers import PHASES, read_journals
 from .kimi_agentx_decode_join import decode_handoffs
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .kimi_store_load_join import capture_join, records, worker_registry
+from .replay_kimi_decode_capacity import check_capacity
 from .vllm_prefill_reuse_shadow import PREFIX_FORWARD_MARKER, PROMPT_END_FORWARD_MARKER
 
 
@@ -218,10 +219,10 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
             group, = layout
             ranks = {(0, 0, tp): tp for tp in range(8)}
             store_capture = capture_join({group: ranks}, raw_logs, native, require_read_token=True)
-    handoff = None
+    handoff, turn_rows = None, []
     if plan.get("decodeHandoff") is True:
         raw_decode = [path.read_bytes() for path in decode_logs]
-        handoff = decode_handoffs(raw_decode, complete)
+        handoff, turn_rows = decode_handoffs(raw_decode, complete)
         sources["decodeHandoffLogSha256"] = [sha256(raw) for raw in raw_decode]
     joined, _ = join(complete, b"", native, layout, store_capture,
                      {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows,
@@ -244,7 +245,9 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
                                          "durationUs": plan["durationSeconds"] * 1_000_000},
                 "offers": [rows[request] for request in sorted(rows)]}
     verdict = check(lean, artifact, ("accepted", "inconclusive"), command="check-prefill-reuse-shadow")
-    return {"kind": KIND + "-check", "schemaVersion": 1, "jobId": job, "phaseOriginsUnixNs": origins,
+    capacity = ({"decodeCapacity": check_capacity(artifact["offers"], turn_rows, lean)}
+                if plan.get("decodeCapacity") is True else {})
+    return {"kind": KIND + "-check", "schemaVersion": 1, "jobId": job, "phaseOriginsUnixNs": origins, **capacity,
             "profilingOffers": len(rows), "frontendPlacementsJoined": len(complete),
             "missingBeforeNativeJoin": dict(Counter(missing.values())), "sources": sources,
             "leanInputSha256": sha256(json_bytes(artifact)), "leanVerdict": verdict}

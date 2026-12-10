@@ -22,6 +22,8 @@ def stage(source, output):
     pending = "                    request.status = RequestStatus.WAITING_FOR_REMOTE_KVS\n"
     reported = "                self._set_kv_fetch_stage(req, KV_FETCH_COMPLETED_WAITING)\n"
     admitted = "                scheduled_new_reqs.append(request)\n"
+    turn_open = "        req_to_new_blocks: dict[str, KVCacheBlocks] = {}\n"
+    turn_close = "        return scheduler_output\n\n    def _build_kv_connector_meta("
     output_stat = "                prefill_stats = request.take_prefill_stats()\n"
     receive_setup = "        direct_device_recving = set[str]()\n"
     read = "            direct_device_recving.add(req_id)\n"
@@ -33,12 +35,18 @@ def stage(source, output):
                                                       "            handoff.remember(native, request)\n"
                                                       "        return native\n\n    def"))),
         SCHEDULER: ((logger_import, logger_import + import_probe),
+                    (turn_open, "        dyno_lean_turn = handoff.open_turn(self) if handoff.ENABLED else None\n" + turn_open),
                     (pending, pending + "                    if handoff.ENABLED:\n"
                                         "                        handoff.pending(self, request, num_external_computed_tokens)\n"),
                     (reported, reported + "                if handoff.ENABLED:\n"
-                                          "                    handoff.reported(req, kv_connector_output)\n"),
+                                          "                    handoff.reported(self, req, kv_connector_output)\n"),
                     (admitted, admitted + "                if handoff.ENABLED:\n"
-                                          "                    handoff.admitted(request)\n"),
+                                          "                    handoff.admitted(self, request, dyno_lean_turn,\n"
+                                          "                                     num_new_tokens, draft_slots, context_pages)\n"),
+                    (turn_close, "        if dyno_lean_turn is not None:\n"
+                                 "            handoff.close_turn(self, dyno_lean_turn, scheduler_output, token_budget,\n"
+                                 "                               input_budget, prefill_context_pages, preempted_reqs)\n"
+                                 + turn_close),
                     (output_stat, "                if handoff.ENABLED:\n"
                                   "                    handoff.first_result(request, new_token_ids, output_is_stale,\n"
                                   "                                         request.status == RequestStatus.FINISHED_ERROR)\n"

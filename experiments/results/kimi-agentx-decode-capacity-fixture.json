@@ -1,0 +1,29 @@
+{
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "kind": "kimi-agentx-decode-capacity-fixture",
+  "missingTurnPauseAndDuplicateOfferRejected": true,
+  "overlappingActiveSlotAndSharedBudgetsRejected": true,
+  "partialRanksWithheld": true,
+  "schemaVersion": 1,
+  "scope": "Pinned scheduler hooks with scripted stock batches and NIXL readiness",
+  "singleSlotReplay": {
+    "additionalCrossings": 1,
+    "assignedEarlierTurns": 1,
+    "baselineP90Ns": 1000,
+    "crossingsNeeded": 2,
+    "offers": 2,
+    "projectedP90Ns": 1000,
+    "recordedTurns": 4,
+    "targetNs": 900
+  },
+  "twoSlotReplay": {
+    "additionalCrossings": 2,
+    "assignedEarlierTurns": 2,
+    "baselineP90Ns": 1000,
+    "crossingsNeeded": 2,
+    "offers": 2,
+    "projectedP90Ns": 800,
+    "recordedTurns": 4,
+    "targetNs": 900
+  }
+}

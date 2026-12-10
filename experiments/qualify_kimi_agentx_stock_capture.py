@@ -249,6 +249,14 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     decode_handoff = bool(manifest.get("decodeHandoff"))
     if decode_handoff != bool(plan.get("decodeHandoff")):
         raise ValueError("decode observer differs from the sealed plan")
+    decode_capacity = bool(manifest.get("decodeCapacity"))
+    if decode_capacity != bool(plan.get("decodeCapacity")) or (decode_capacity and not decode_handoff):
+        raise ValueError("decode capacity observer differs from the sealed plan")
+    if decode_capacity:
+        decode_scheduler = packet / "decode-overlay/vllm/v1/core/sched/scheduler.py"
+        source_bytes = decode_scheduler.read_bytes()
+        if not all(hook in source_bytes for hook in (b"handoff.open_turn(self)", b"handoff.close_turn(self,")):
+            raise ValueError("the staged decode scheduler lacks its stock capacity hooks")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
     if decode_handoff:
         verify_decode_loader(packet, engine)
@@ -291,6 +299,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "promptEndForward": prompt_end,
         "promptEndFixedDrafts": fixed_drafts,
         "decodeHandoff": decode_handoff,
+        "decodeCapacity": decode_capacity,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),
