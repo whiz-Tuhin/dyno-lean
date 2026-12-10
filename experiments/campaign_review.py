@@ -581,6 +581,11 @@ def receipt_summary(path: Path) -> dict:
             "measurementScope", "slurmState", "slurmExitCode", "elapsed", "diagnosticProjectionMatched",
             "clientFirstContentTokenIds", "firstWirePositionVerified", "failureReason",
         ) if key in record})
+        if provenance := record.get("nativeFirstTokenProvenance"):
+            summary["nativeFirstTokenProvenance"] = {
+                "status": provenance["status"], "reason": provenance["reason"],
+                "leanDetails": provenance.get("hostTrace", {}).get("chainLeanVerdict", {}).get("details", {}),
+            }
     if record.get("kind") == "deepseek-affinity-native-tail-qualification":
         summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
                        coldCases=record["coldCases"], negativeControls=record["negativeControls"],

@@ -31,5 +31,9 @@ for wheel in sorted(Path('/input/wheels').glob('*.whl')):
 PY
 export XDG_CACHE_HOME=/output/cache
 export PYTHONPATH="/output/site:/input${PYTHONPATH:+:$PYTHONPATH}"
-python3 -B -m experiments.glm_rubin_model_token_smoke --stage /input --output /output
+trace_args=()
+if [[ -x /input/otelcol-contrib ]]; then
+  trace_args+=(--capture-traces)
+fi
+python3 -B -m experiments.glm_rubin_model_token_smoke --stage /input --output /output "${trace_args[@]}"
 BASH

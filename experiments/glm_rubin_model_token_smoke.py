@@ -21,6 +21,7 @@ MODEL_PATH = "/model"
 FROZEN_BODY = {"model": MODEL_NAME, "messages": [{"role": "user", "content": "Name one primary color."}],
                "temperature": 0, "seed": 37, "stream": True, "max_tokens": 8}
 ARMS = ("warmup", "stock-before", "diagnostic", "stock-after")
+TRACE_FILES = ("native-spans.jsonl", "first-token-events.log")
 
 
 def launch_commands(stage, ports, role):
@@ -63,12 +64,12 @@ def capture(port, job, arm, directory):
             "responseSha256": sha256(raw).hexdigest(), "sseFrames": len(events)}
 
 
-def wait_engine_ports(ports, children):
+def wait_tcp_ports(ports, children, timeout):
     pending = set(ports)
-    deadline = time.monotonic() + 420
+    deadline = time.monotonic() + timeout
     while pending and time.monotonic() < deadline:
         if any(child.poll() is not None for child in children):
-            raise RuntimeError("a TensorRT-LLM or Dynamo process exited during startup")
+            raise RuntimeError("a diagnostic process exited during startup")
         for port in tuple(pending):
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.2):
@@ -78,16 +79,33 @@ def wait_engine_ports(ports, children):
         if pending:
             time.sleep(0.5)
     if pending:
-        raise TimeoutError("both model roles must open their OpenEngine listeners")
+        raise TimeoutError(f"diagnostic listeners did not open on ports {sorted(pending)}")
 
 
-def run(stage, output):
+def start_collector(stack, stage, output, env):
+    port = free_port()
+    config = output / "otel-collector.json"
+    config.write_bytes(json_bytes({
+        "receivers": {"otlp": {"protocols": {"grpc": {"endpoint": f"127.0.0.1:{port}"}}}},
+        "exporters": {"file/traces": {"path": str(output / TRACE_FILES[0]), "format": "json", "flush_interval": "1s"}},
+        "service": {"telemetry": {"metrics": {"level": "none"}},
+                    "pipelines": {"traces": {"receivers": ["otlp"], "exporters": ["file/traces"]}}},
+    }))
+    collector = stack.enter_context(process([str(stage / "otelcol-contrib"), "--config", str(config)], env,
+                                             output / "otel-collector.log"))
+    wait_tcp_ports((port,), (collector,), 15)
+    return {"DYN_LIFECYCLE_TRACE_ENABLED": "1", "OTEL_EXPORT_ENABLED": "1", "OTEL_TRACES_EXPORTER": "otlp",
+            "OTEL_LOGS_EXPORTER": "none", "OTEL_EXPORTER_OTLP_PROTOCOL": "grpc", "OTEL_TRACES_SAMPLE_RATIO": "1",
+            "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{port}", "OTEL_BSP_SCHEDULE_DELAY": "250"}
+
+
+def run(stage, output, *, capture_traces=False):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
     discovery = output / "discovery"
     discovery.mkdir()
-    env = {name: value for name, value in os.environ.items() if not name.startswith("DYN_")}
+    env = {name: value for name, value in os.environ.items() if not name.startswith(("DYN_", "OTEL_"))}
     env.update(DYN_EVENT_PLANE="zmq", DYN_HOST_IP="127.0.0.1", DYN_EVENT_PLANE_HOST="127.0.0.1",
                DYN_TCP_RPC_HOST="127.0.0.1", DYN_TCP_RESPONSE_STREAM_HOST="127.0.0.1", DYN_FILE_KV=str(discovery),
                DYN_LOG="info", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", NCCL_SOCKET_IFNAME="lo",
@@ -102,21 +120,70 @@ def run(stage, output):
                 "--http-host", "127.0.0.1", "--http-port", str(ports["frontend"]), "--enforce-disagg"]
     observations = {}
     with ExitStack() as stack:
+        trace_env = start_collector(stack, stage, output, env) if capture_traces else {}
         children = []
         for role, gpus in (("prefill", "0,1"), ("decode", "2,3")):
             engine, sidecar = launch_commands(stage, ports, role)
             children.append(stack.enter_context(process(engine, {**engine_env, "CUDA_VISIBLE_DEVICES": gpus},
                                                         output / f"{role}-engine.log")))
-            children.append(stack.enter_context(process(sidecar, {**env, "CUDA_VISIBLE_DEVICES": ""},
+            children.append(stack.enter_context(process(sidecar, {**env, **trace_env, "CUDA_VISIBLE_DEVICES": "",
+                                                                  "OTEL_SERVICE_NAME": f"dynamo-{role}"},
                                                         output / f"{role}-sidecar.log")))
-        children.append(stack.enter_context(process(frontend, {**env, "CUDA_VISIBLE_DEVICES": ""}, output / "frontend.log")))
-        wait_engine_ports((ports["prefill"], ports["decode"]), children)
+        frontend_env = {**env, **trace_env, "CUDA_VISIBLE_DEVICES": "", "OTEL_SERVICE_NAME": "dynamo-frontend"}
+        children.append(stack.enter_context(process(frontend, frontend_env, output / "frontend.log")))
+        wait_tcp_ports((ports["prefill"], ports["decode"]), children, 420)
         if wait_for_model(ports["frontend"], tuple(children), timeout=25) != MODEL_NAME:
             raise ValueError("the Dynamo frontend registered an unexpected model")
         for arm in ARMS:
             observations[arm] = capture(ports["frontend"], job, arm, output)
-    (output / "capture.json").write_bytes(json_bytes({"schemaVersion": 1, "kind": "glm-rubin-model-token-smoke",
-                                                        "slurmJobId": job, "arms": observations}))
+        if capture_traces:
+            time.sleep(2)
+    record = {"schemaVersion": 1, "kind": "glm-rubin-model-token-smoke", "slurmJobId": job, "arms": observations}
+    if capture_traces:
+        from .check_glm_prefill_trace import MARKER, read_events
+
+        (output / TRACE_FILES[0]).touch(exist_ok=True)
+        logs = [output / f"{role}-engine.log" for role in ("prefill", "decode")]
+        with (output / TRACE_FILES[1]).open("w", encoding="utf-8") as journal:
+            for event in read_events(logs):
+                journal.write(MARKER + json.dumps(event, separators=(",", ":"), allow_nan=False) + "\n")
+        record["traceArtifacts"] = {name: sha256((output / name).read_bytes()).hexdigest() for name in TRACE_FILES}
+    (output / "capture.json").write_bytes(json_bytes(record))
+
+
+def native_provenance(directory, record, first_token):
+    from .audit_glm_c640 import serving_spans, traces
+    from .check_glm_first_token_tap import summarize
+    from .check_glm_prefill_trace import read_events
+
+    artifacts = record["traceArtifacts"]
+    if set(artifacts) != set(TRACE_FILES) or any(
+            sha256((directory / name).read_bytes()).hexdigest() != artifacts[name] for name in TRACE_FILES):
+        raise ValueError("the independently collected trace artifacts changed")
+    if first_token is None:
+        return {"status": "inconclusive", "reason": "first_wire_token_unbound"}
+    diagnostic = record["arms"]["diagnostic"]
+    offer = f"glm-smoke-{record['slurmJobId']}-diagnostic"
+    predicted_trace = sha256(offer.encode()).hexdigest()[:32]
+    if diagnostic["requestId"] != offer or diagnostic["traceIdSent"] != predicted_trace:
+        raise ValueError("diagnostic request identity differs from the submitted trace context")
+    groups, counts = traces(directory / TRACE_FILES[0], {offer: {}})
+    matched = [trace_id for trace_id, group in groups.items() if group.get("http")]
+    if matched != [predicted_trace]:
+        return {"status": "inconclusive", "reason": "missing_or_ambiguous_http_trace", "observedSpans": dict(counts)}
+    spans, reason = serving_spans(groups[predicted_trace])
+    if spans is None:
+        return {"status": "inconclusive", "reason": reason, "observedSpans": dict(counts)}
+    http, prefill, decode, _ = spans
+    events = list(read_events((directory / TRACE_FILES[1],)))
+    if not events:
+        return {"status": "inconclusive", "reason": "missing_first_token_events", "observedSpans": dict(counts)}
+    attempts = {(predicted_trace, http.request): {"offerId": offer, "prefillSpanId": prefill.span_id,
+                                                "decodeSpanId": decode.span_id}}
+    result = summarize(events, record["slurmJobId"], attempts=attempts, bound_tokens={offer: first_token},
+                       allow_rejected=True)
+    verdict = result["chainLeanVerdict"]
+    return {"status": verdict["status"], "reason": verdict["reason"], "observedSpans": dict(counts), "hostTrace": result}
 
 
 def qualify_capture(directory):
@@ -143,10 +210,14 @@ def qualify_capture(directory):
     selected = parsed_client_frames(directory, {"stock-before": False, "diagnostic": True, "stock-after": False})
     first_ids = selected["diagnostic"].get("firstContentTokenIds", [])
     first_position = selected["diagnostic"].get("priorFramesMetadataOnly") is True
-    return {**capture_record, "stockFramesRepeated": stable, "diagnosticProjectionMatched": projected_parity,
-            "clientFirstContentTokenIds": first_ids, "firstWirePositionVerified": first_position,
-            "status": "model_smoke_checked" if projected_parity and first_ids and first_position else "inconclusive",
-            "measurementScope": "One Rubin node, native GLM-5.3, separate prefill/decode roles, and a bounded diagnostic request"}
+    result = {**capture_record, "stockFramesRepeated": stable, "diagnosticProjectionMatched": projected_parity,
+              "clientFirstContentTokenIds": first_ids, "firstWirePositionVerified": first_position,
+              "status": "model_smoke_checked" if projected_parity and first_ids and first_position else "inconclusive",
+              "measurementScope": "One Rubin node, native GLM-5.3, separate prefill/decode roles, and a bounded diagnostic request"}
+    if "traceArtifacts" in capture_record:
+        token = first_ids[0] if result["status"] == "model_smoke_checked" else None
+        result["nativeFirstTokenProvenance"] = native_provenance(directory, capture_record, token)
+    return result
 
 
 def main():
@@ -155,11 +226,12 @@ def main():
     modes.add_argument("--stage", type=Path)
     modes.add_argument("--verify-capture", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--capture-traces", action="store_true", help="start the staged native OTLP collector")
     args = parser.parse_args()
     if args.verify_capture is not None:
         args.output.write_bytes(json_bytes(qualify_capture(args.verify_capture)))
     else:
-        run(args.stage, args.output)
+        run(args.stage, args.output, capture_traces=args.capture_traces)
 
 
 if __name__ == "__main__":

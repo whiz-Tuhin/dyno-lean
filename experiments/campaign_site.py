@@ -1448,6 +1448,11 @@ def snapshot(state: Path) -> dict:
                 label = f"Slurm {job_id} completed · stock and diagnostic response chunks matched · client first token observed"
             else:
                 label = f"Slurm {job_id} completed · response parity or first-token identity inconclusive"
+            provenance = result.get("nativeFirstTokenProvenance", {})
+            if provenance.get("status") == "accepted":
+                label += " · Lean checked the prefill-to-client token chain"
+            elif provenance:
+                label += f" · token-chain verdict {provenance['status']}"
         elif collection == "job_failed":
             label += f" · exit {descriptor['exitCode']}"
         hardware_checks.append({**model_smoke, "title": "GLM-5.3 NVFP4 one-node token diagnostic", "cluster": "rhea",

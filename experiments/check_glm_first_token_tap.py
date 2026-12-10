@@ -101,7 +101,7 @@ def independent_chain(prefill, observed, sources, imported, attempt, offer_token
             "engineResultNs": seen["timestampNs"], "rpcYieldNs": yielded["timestampNs"]}
 
 
-def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN):
+def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow_rejected=False):
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected the numeric Slurm job ID of one host-trace arm")
     if (attempts is None) != (bound_tokens is None):
@@ -186,8 +186,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN):
             "measurementScope": "One instrumented host-trace arm. Each interval uses its recorder's local monotonic clock."}
     if attempts is not None:
         payload = {"schemaVersion": 1, "kind": "serving-first-token-chain", "rows": chains}
-        report["chainLeanVerdict"] = check(lean, payload, "accepted" if chains else "inconclusive",
-                                           command="check-serving-first-token-chain")
+        expected = ("accepted", "rejected") if allow_rejected else "accepted"
+        report["chainLeanVerdict"] = check(lean, payload, expected if chains else "inconclusive",
+                                          command="check-serving-first-token-chain")
         report["clientOffersWithBoundFirstWireToken"] = len(bound_tokens)
     return report
 

@@ -152,7 +152,9 @@ def traces(path, outcomes, *, fields=None):
     return groups, span_counts
 
 
-def joined(group, client):
+def serving_spans(group):
+    if len(group.get("http", ())) != 1:
+        return None, "ambiguous_http"
     stages = (("request.dispatch", "prefill"), ("engine.generate", "prefill"), ("request.dispatch", "decode"),
               ("engine.generate", "decode"), ("worker.admission", "decode"), ("response.streaming.decode", "decode"))
     if any(key not in group for key in stages):
@@ -171,6 +173,14 @@ def joined(group, client):
     if (not pd.start <= prefill.start < prefill.end <= pd.end
             or not admit.start <= admit.end <= dd.start <= decode.start < decode.end <= dd.end <= stream.start <= stream.end):
         return None, "unordered_local_spans"
+    return (http, prefill, decode, admit), "joined"
+
+
+def joined(group, client):
+    spans, reason = serving_spans(group)
+    if spans is None:
+        return None, reason
+    http, prefill, decode, admit = spans
     if (http.ttft <= 0 or http.start + http.ttft > http.end
             or abs(http.start + http.ttft - decode.end) > 10 * NS_PER_MS
             or prefill.end > decode.start + 10 * NS_PER_MS):
@@ -370,7 +380,8 @@ def check(lean, payload, expected, *, command="check-serving-trace-tail"):
         result = subprocess.run([str(lean), command, str(path)], text=True,
                                 capture_output=True, timeout=120)
     verdict = json.loads(result.stdout)
-    if verdict.get("status") != expected or (result.returncode == 0) != (expected == "accepted"):
+    valid = (expected,) if isinstance(expected, str) else expected
+    if verdict.get("status") not in valid or (result.returncode == 0) != (verdict.get("status") == "accepted"):
         raise ValueError(f"unexpected Lean verdict: {verdict}")
     return verdict
 

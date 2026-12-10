@@ -13,7 +13,7 @@ from tarfile import TarError, open as open_tar
 
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .collect_scala_rubin_copy import TERMINAL_FAILURES, ssh_command
-from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS
+from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS, TRACE_FILES
 from .qualify_glm_c640_frontend_wire import CASES
 
 
@@ -28,13 +28,20 @@ MODEL_FILES = ("inputs.sha256", "image.txt", "capture.json", "gpus.csv", "model-
                *(f"{arm}{suffix}" for arm in MODEL_ARMS for suffix in ("-request.json", ".sse")))
 
 
+def capture_files(job, model):
+    if not model:
+        return OUTPUT_FILES
+    return MODEL_FILES + (TRACE_FILES if job.get("captureTraces") is True else ())
+
+
 def verified_files(raw, job, *, model=False):
-    expected = MODEL_FILES if model else OUTPUT_FILES
+    expected = capture_files(job, model)
     try:
         with open_tar(fileobj=BytesIO(raw), mode="r:") as archive:
             members = archive.getmembers()
             if (len(members) != len(expected) or {m.name for m in members} != set(expected) or
-                    any(not member.isfile() or not 0 < member.size <= 1_048_576 for member in members)):
+                    any(not member.isfile() or member.size > 1_048_576 or
+                        (not member.size and member.name not in TRACE_FILES) for member in members)):
                 raise ValueError("ARM64 capture archive differs from the expected files")
             files = {name: archive.extractfile(name).read() for name in expected}
     except TarError as error:
@@ -45,6 +52,8 @@ def verified_files(raw, job, *, model=False):
             capture["slurmJobId"] != job["jobId"]):
         raise ValueError("ARM64 capture identity does not match the submitted job")
     if model:
+        if (job.get("captureTraces") is True) != ("traceArtifacts" in capture):
+            raise ValueError("model smoke tracing differs from the submitted capture mode")
         inventory = files["gpus.csv"].decode().splitlines()[1:]
         if (len(inventory) != 4 or any(row.split(",")[2].strip() != "10.7" for row in inventory) or
                 files["model-check.log"].decode().splitlines() != ["config.json: OK", "model.safetensors.index.json: OK"]):
@@ -93,8 +102,8 @@ def collect_locked(state, tracker, name):
     local = state / name / identifier
     if slurm == "COMPLETED" and exit_code == "0:0":
         if model:
-            capture_files = " ".join(file for file in MODEL_FILES if file != "inputs.sha256")
-            archive = f"tar -cf - -C {remote} inputs.sha256 -C {out} {capture_files}"
+            members = " ".join(file for file in capture_files(job, model) if file != "inputs.sha256")
+            archive = f"tar -cf - -C {remote} inputs.sha256 -C {out} {members}"
         else:
             archive = f"tar -cf - -C {out} {' '.join(OUTPUT_FILES)}"
         raw = subprocess.check_output([*ssh_command(), archive], timeout=5)
@@ -119,7 +128,7 @@ def collect_locked(state, tracker, name):
         job.update(collection="checked", resultSha256=sha256((local / "result.json").read_bytes()).hexdigest())
     elif slurm in TERMINAL_FAILURES or slurm == "COMPLETED":
         logs = ("launch.log", "prefill-engine.log", "decode-engine.log", "prefill-sidecar.log",
-                "decode-sidecar.log", "frontend.log") if model else ("capture.log",)
+                "decode-sidecar.log", "frontend.log", "otel-collector.log") if model else ("capture.log",)
         paths = " ".join(f"{out}/{log}" for log in logs)
         log = subprocess.check_output([*ssh_command(), f"tail -n 70 {remote}/slurm-{identifier}.log {paths} 2>/dev/null || true"],
                                       timeout=5)
