@@ -1998,6 +1998,20 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Offline Slurm rehearsal · GPU run awaiting submission",
                                 "status": "Stock, traced, then stock · both follow-ups pinned to the first 12 hosts",
                                 **recorded_receipt(bracket_name)})
+    pool_tail_name = "glm-c640-pool-read-tail-screen.json"
+    pool_tail = read(campaign_dashboard.RESULTS / pool_tail_name)
+    slow_reads = next((row for row in pool_tail.get("screens", []) if row["readThresholdMs"] == 2000), None)
+    if slow_reads and slow_reads.get("includingUncoveredOffers", {}).get("leanVerdict", {}).get("status") == "accepted":
+        screen = slow_reads["includingUncoveredOffers"]["leanVerdict"]["details"]["screen"]
+        budget = screen["decodeCases"][0]["prefillAfterDecode"]
+        longest = slow_reads["longestReadAcrossAllRankLogsNs"]
+        full_read = next(row for row in budget["caps"] if row["capNs"] == longest)
+        hardware_checks.append({"title": "GLM c640 slow KV pool reads", "state": "CHECKED",
+                                "collection": "Archived GB300 counters and Lean counterfactual",
+                                "status": (f"{full_read['additionalCrossings']:,} projected cutoff crossings at the "
+                                           f"{longest / 1e9:.2f} s largest recorded read · "
+                                           f"{screen['additionalCrossingsRequired']:,} needed"),
+                                **recorded_receipt(pool_tail_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":
