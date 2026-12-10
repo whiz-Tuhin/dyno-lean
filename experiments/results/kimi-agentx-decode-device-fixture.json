@@ -1,0 +1,132 @@
+{
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "kind": "kimi-agentx-decode-device-fixture",
+  "launchQualification": {
+    "allocatedGpus": 48,
+    "archiveSettingsPreserved": true,
+    "archivedFrontendCompletionsJoinedToOneWorker": 10501,
+    "armOrder": [
+      "stock-before",
+      "observed",
+      "stock-after"
+    ],
+    "captureManifestSha256": "df8fe3274c01e440d5fec328e37d6c9205b7fa46aa0cb7b24ce6f61345f8e7cc",
+    "clientVersion": "1.0.14",
+    "decodeBeforeReport": true,
+    "decodeCapacity": true,
+    "decodeCapacityCoverage": true,
+    "decodeDeviceForward": true,
+    "decodeHandoff": true,
+    "decodeRankClockAnchors": true,
+    "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+    "installedFilesUnchanged": true,
+    "installedSourceDriftRejected": true,
+    "kind": "kimi-agentx-lyris-stock-launch-fixture",
+    "layout": "1P5D",
+    "localSlurmDryRunPassed": true,
+    "localSlurmRendererRevision": "2d9079c678e059c41d9186bbb7b14a16c414b8bc",
+    "lookupCapacity": false,
+    "lookupService": false,
+    "multiDpLogRejected": true,
+    "onlyTracedArmInstrumentsPrefill": true,
+    "outputParityEnabledInAllArms": true,
+    "powerCollectionEnabled": false,
+    "prefixCausalReports": true,
+    "prefixDestination": true,
+    "prefixForward": true,
+    "prefixReplayDecision": true,
+    "promptEndFixedDrafts": true,
+    "promptEndForward": true,
+    "recipesSha256": {
+      "observed": "cb25ffb09626c06055b61ca0034f67b9b25b52e1903cee73953c41b4cc62db1f",
+      "stock-after": "74e8be16e475efd3ff2640761636c2caaae9fa3f5e6889ba315ca7b50347d43d",
+      "stock-before": "2cf18341977d7eb4acc87954fd4704bc64aba93568cd9f9d85907f47c8b21827"
+    },
+    "referenceSlurmJobId": "45722",
+    "roles": {
+      "decode": {
+        "gpus": 8,
+        "nodes": 10,
+        "workers": 5
+      },
+      "prefill": {
+        "gpus": 8,
+        "nodes": 2,
+        "workers": 1
+      }
+    },
+    "schemaVersion": 1,
+    "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
+    "slurmNodes": 12,
+    "storePressure": false,
+    "windowPlanSha256": "4fce5668838164903df491d8e906bb4ebc8a950106f48131f88a0956c73cbb4e",
+    "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
+  },
+  "measurementScope": "Pinned Kimi C56 scheduler, NIXL worker and GPU runner with scripted CUDA events",
+  "missingRank": {
+    "admissionToFirstResultP90Ns": 25,
+    "allEightDeviceForwards": 0,
+    "allEightNixlReturns": 1,
+    "deviceAttemptCoverage": 1,
+    "matchedDecodeAttempts": 1,
+    "maxRankReturnToStreamEnqueueP90Ns": null,
+    "missingCompleteDeviceEvidence": 1,
+    "pendingToReadyP90Ns": 50,
+    "prefillAttempts": 1,
+    "readyToAdmissionP90Ns": 25
+  },
+  "modes": {
+    "eager": {
+      "admissionToFirstResultP90Ns": 25,
+      "allEightDeviceForwards": 1,
+      "allEightNixlReturns": 1,
+      "deviceAttemptCoverage": 1,
+      "matchedDecodeAttempts": 1,
+      "maxRankReturnToStreamEnqueueP90Ns": 50,
+      "missingCompleteDeviceEvidence": 0,
+      "pendingToReadyP90Ns": 50,
+      "prefillAttempts": 1,
+      "readyToAdmissionP90Ns": 25
+    },
+    "full": {
+      "admissionToFirstResultP90Ns": 25,
+      "allEightDeviceForwards": 1,
+      "allEightNixlReturns": 1,
+      "deviceAttemptCoverage": 1,
+      "matchedDecodeAttempts": 1,
+      "maxRankReturnToStreamEnqueueP90Ns": 50,
+      "missingCompleteDeviceEvidence": 0,
+      "pendingToReadyP90Ns": 50,
+      "prefillAttempts": 1,
+      "readyToAdmissionP90Ns": 25
+    },
+    "piecewise": {
+      "admissionToFirstResultP90Ns": 25,
+      "allEightDeviceForwards": 1,
+      "allEightNixlReturns": 1,
+      "deviceAttemptCoverage": 1,
+      "matchedDecodeAttempts": 1,
+      "maxRankReturnToStreamEnqueueP90Ns": 50,
+      "missingCompleteDeviceEvidence": 0,
+      "pendingToReadyP90Ns": 50,
+      "prefillAttempts": 1,
+      "readyToAdmissionP90Ns": 25
+    }
+  },
+  "negativeControls": {
+    "beforeSchedulerAdmission": "invalid_prefill_reuse_shadow_evidence",
+    "differentBatch": "invalid_prefill_reuse_shadow_evidence",
+    "differentClock": "invalid_prefill_reuse_shadow_evidence",
+    "differentPrefillAttempt": "invalid_prefill_reuse_shadow_evidence",
+    "differentWorkerProcess": "invalid_prefill_reuse_shadow_evidence",
+    "duplicateRank": "invalid_prefill_reuse_shadow_evidence",
+    "reversedStreamBounds": "invalid_prefill_reuse_shadow_evidence"
+  },
+  "schemaVersion": 1,
+  "sourceSha256": {
+    "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py": "59e7080e96c8970e7b137412fd468e0c1c96b0144883dfb31c28dc93ecea1517",
+    "vllm/v1/core/sched/scheduler.py": "78634984c4feac96c7fa6141edac420e34b635112a156420f057f6e47aedc369",
+    "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+    "vllm/v1/worker/gpu/model_runner.py": "98a68f1691fb593ed47275a31b7a7db425c5e427cf8bac9d0f5f6d1a0d4b3caa"
+  }
+}

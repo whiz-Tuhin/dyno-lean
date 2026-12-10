@@ -9,16 +9,20 @@ from .vllm_kimi_decode_handoff import MARKER
 IDENTITY = ("decodeAttempt", "decodeEngine", "prefillAttempt", "prefillEngine")
 SCHEDULER_FIELDS = (*IDENTITY, "clock", "pendingNs", "readyNs", "admittedNs", "firstResultNs", "externalTokens")
 WORKER_FIELDS = (*IDENTITY, "clock", "tpRank", "dcpRank", "pid", "returnedNs")
+DEVICE_FIELDS = (*IDENTITY, "clock", "tpRank", "dcpRank", "pid", "batch", "mode", "streamStartEnqueuedNs",
+                 "streamStartSeenNs", "streamEndSeenNs")
 
 
-def decode_handoffs(logs, frontend):
-    schedulers, workers = defaultdict(list), defaultdict(list)
+def decode_handoffs(logs, frontend, *, device_forward=False):
+    schedulers, workers, devices = defaultdict(list), defaultdict(list), defaultdict(list)
     turns = []
     for row in marked_json(logs, MARKER):
         if row.get("schemaVersion") != 1:
             raise ValueError("unsupported Kimi decode handoff record version")
         if row["phase"] == "worker":
             workers[(row["decodeEngine"], row["decodeAttempt"])].append({key: row[key] for key in WORKER_FIELDS})
+        elif device_forward and row["phase"] == "device":
+            devices[(row["decodeEngine"], row["decodeAttempt"])].append({key: row[key] for key in DEVICE_FIELDS})
         elif row["phase"] == "scheduler":
             scheduler = {key: row[key] for key in SCHEDULER_FIELDS}
             for key in ("stockTurn", "firstObservedTurnSeq", "firstPendingTurnSeq", "reportExpectedRanks"):
@@ -46,6 +50,9 @@ def decode_handoffs(logs, frontend):
         engine = row["decodeEngine"]
         if len(engines[engine]) != 1 or len(endpoints[worker]) != 1:
             continue
-        rank_rows = workers.get((engine, row["decodeAttempt"]), ())
+        key = engine, row["decodeAttempt"]
+        rank_rows = workers.get(key, ())
         by_request[request] = {**row, "workers": sorted(rank_rows, key=lambda rank: rank["tpRank"])}
+        if device_forward:
+            by_request[request]["deviceForwards"] = sorted(devices.get(key, ()), key=lambda rank: rank["tpRank"])
     return by_request, turns

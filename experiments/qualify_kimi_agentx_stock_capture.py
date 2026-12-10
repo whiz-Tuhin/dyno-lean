@@ -132,7 +132,10 @@ def verify_recipes(packet, manifest, reference):
             raise ValueError("unexpected decode bootstrap")
         if baseline is not None:
             actual["PYTHONPATH"] = baseline
-        for key, expected in DECODE_ENV.items():
+        decode_env = dict(DECODE_ENV)
+        if manifest.get("decodeDeviceForward"):
+            decode_env["DYNO_LEAN_KIMI_DECODE_DEVICE"] = "1"
+        for key, expected in decode_env.items():
             if actual.pop(key) != expected:
                 raise ValueError(f"unexpected decode observer setting {key}")
     for actual, expected in ((observed["roles"]["prefill"]["env"], prefill_env),
@@ -194,7 +197,7 @@ def verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_cau
             raise ValueError("a different vLLM build did not stop before executing the prefill process")
 
 
-def verify_decode_loader(packet, source):
+def verify_decode_loader(packet, source, device_forward=False):
     command = """
 from importlib.util import find_spec
 from pathlib import Path
@@ -203,10 +206,15 @@ probe = find_spec('vllm.v1.dyno_lean_kimi_decode_handoff')
 assert probe.origin.startswith(os.environ['DYNO_LEAN_KIMI_DECODE_OVERLAY'])
 worker = 'vllm.distributed.kv_transfer.kv_connector.v1.nixl.base_worker'
 assert 'decode-overlay' in find_spec(worker).loader.get_code(worker).co_filename
+if os.environ.get('DYNO_LEAN_KIMI_DECODE_DEVICE') == '1':
+    runner = 'vllm.v1.worker.gpu.model_runner'
+    assert 'decode-overlay' in find_spec(runner).loader.get_code(runner).co_filename
+    assert 'decode-overlay' in find_spec('vllm.v1.vllm_ranked_forward_events').origin
 """
+    originals = DECODE_ORIGINALS | {MODEL_RUNNER} if device_forward else DECODE_ORIGINALS
     with TemporaryDirectory(prefix="kimi-decode-import-") as directory:
         packages = Path(directory)
-        for name in DECODE_ORIGINALS:
+        for name in originals:
             path = packages / name
             path.parent.mkdir(parents=True, exist_ok=True)
             for parent in path.relative_to(packages).parents:
@@ -214,13 +222,14 @@ assert 'decode-overlay' in find_spec(worker).loader.get_code(worker).co_filename
                     (packages / parent / "__init__.py").touch()
             path.write_bytes((source / name).read_bytes())
         env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(packet / "decode-bootstrap"), directory)),
-               "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(packet / "decode-overlay")}
+               "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(packet / "decode-overlay"),
+               "DYNO_LEAN_KIMI_DECODE_DEVICE": "1" if device_forward else "0"}
         result = subprocess.run([sys.executable, "-B", "-c", command], env=env, capture_output=True, text=True, timeout=10)
         if result.returncode:
             raise ValueError(result.stderr)
-        if any((packages / name).read_bytes() != (source / name).read_bytes() for name in DECODE_ORIGINALS):
+        if any((packages / name).read_bytes() != (source / name).read_bytes() for name in originals):
             raise ValueError("decode observer mutated the installed package")
-        drift = packages / "vllm/v1/request.py"
+        drift = packages / (MODEL_RUNNER if device_forward else "vllm/v1/request.py")
         drift.write_bytes(drift.read_bytes() + b"\n")
         result = subprocess.run([sys.executable, "-B", "-c", "print('unexpected-startup')"], env=env,
                                 capture_output=True, text=True, timeout=10)
@@ -229,7 +238,7 @@ assert 'decode-overlay' in find_spec(worker).loader.get_code(worker).co_filename
 
 
 def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity,
-                   store_pressure=False, lookup_service=False):
+                   store_pressure=False, lookup_service=False, decode_device=False):
     for arm in ARMS:
         output = (directory / f"pinned-{arm}.txt").read_text()
         recipe = (packet / "recipes" / f"{arm}.yaml").read_text()
@@ -245,6 +254,7 @@ def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination,
                 or ("DYNO_LEAN_PREFILL_STORE_PRESSURE" in output) != (store_pressure and arm == "observed")
                 or ("DYNO_LEAN_PREFILL_LOOKUP_SERVICE" in output) != (lookup_service and arm == "observed")
                 or ("DYNO_LEAN_KIMI_DECODE_" in output) != (decode_handoff and arm == "observed")
+                or ("DYNO_LEAN_KIMI_DECODE_DEVICE" in output) != (decode_device and arm == "observed")
                 or (OUTPUT_ENV in output) != output_parity
                 or (GPU_INVENTORY_MARKER in output) != output_parity
                 or ("DYNO_LEAN_KIMI_PREFILL_" in output) != (arm == "observed")):
@@ -310,6 +320,9 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         raise ValueError("decode rank-clock evidence differs from the sealed plan")
     if rank_anchors and b'"reportExpectedRanks"' not in observer.read_bytes():
         raise ValueError("the staged observer cannot verify the aggregation behind rank-clock references")
+    decode_device = bool(manifest.get("decodeDeviceForward"))
+    if decode_device != bool(plan.get("decodeDeviceForward")) or (decode_device and not decode_handoff):
+        raise ValueError("decode device observation differs from the sealed plan")
     store_pressure = bool(manifest.get("storePressure"))
     lookup_service = bool(manifest.get("lookupService"))
     lookup_capacity = bool(manifest.get("lookupCapacity"))
@@ -319,9 +332,9 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         raise ValueError("prefill diagnostics must use the isolated observer sealed in the plan")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal, store_pressure, lookup_service)
     if decode_handoff:
-        verify_decode_loader(packet, engine)
+        verify_decode_loader(packet, engine, decode_device)
     verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity,
-                   store_pressure, lookup_service)
+                   store_pressure, lookup_service, decode_device)
     raw_worker = worker_log.read_bytes()
     archive_rows = json.loads((RESULTS / "kimi-agentx-archived-frontend-timing.json").read_bytes())["points"]
     worker_rows = json.loads((RESULTS / "kimi-agentx-worker-prefill-otel.json").read_bytes())["points"]
@@ -367,6 +380,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "decodeCapacityCoverage": capacity_coverage,
         "decodeBeforeReport": before_report,
         "decodeRankClockAnchors": rank_anchors,
+        **({"decodeDeviceForward": True} if decode_device else {}),
         "outputParityEnabledInAllArms": output_parity,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,

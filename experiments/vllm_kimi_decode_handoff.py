@@ -1,5 +1,6 @@
 """Observe the pinned AgentX NIXL pull and decode scheduler without changing either."""
 
+from contextlib import nullcontext
 from functools import cache
 from hashlib import sha256
 import json
@@ -11,8 +12,11 @@ from time import monotonic_ns
 
 
 ENABLED = os.environ.get("DYNO_LEAN_KIMI_DECODE_HANDOFF") == "1"
+CAPTURE_DEVICE = ENABLED and os.environ.get("DYNO_LEAN_KIMI_DECODE_DEVICE") == "1"
 MARKER = "DYNO_LEAN_KIMI_DECODE_HANDOFF "
 LOGGER = logging.getLogger("vllm.dyno_lean.decode_handoff")
+_rank_returns = {}
+_RANK_RETURN_LIMIT = 4096
 
 
 @cache
@@ -148,8 +152,58 @@ def worker_returns(worker, rows):
         return
     observed = monotonic_ns()
     for attempt, remote_engine, remote_attempt in rows:
-        LOGGER.info("%s%s", MARKER, json.dumps({"schemaVersion": 1, "phase": "worker",
-                    "decodeAttempt": digest(attempt), "decodeEngine": digest(worker.engine_id),
-                    "prefillEngine": digest(remote_engine), "prefillAttempt": digest(remote_attempt),
-                    "clock": clock, "tpRank": worker.tp_rank, "dcpRank": worker.dcp_rank,
-                    "pid": os.getpid(), "returnedNs": observed}, separators=(",", ":")))
+        rank = {"decodeAttempt": digest(attempt), "decodeEngine": digest(worker.engine_id),
+                "prefillEngine": digest(remote_engine), "prefillAttempt": digest(remote_attempt),
+                "clock": clock, "tpRank": worker.tp_rank, "dcpRank": worker.dcp_rank,
+                "pid": os.getpid()}
+        if CAPTURE_DEVICE:
+            if len(_rank_returns) >= _RANK_RETURN_LIMIT:
+                _rank_returns.pop(next(iter(_rank_returns)))
+            _rank_returns[attempt] = rank
+        LOGGER.info("%s%s", MARKER, json.dumps({"schemaVersion": 1, "phase": "worker", **rank,
+                                                 "returnedNs": observed}, separators=(",", ":")))
+
+
+def setup_device_forward(runner):
+    from torch import cuda
+    from .vllm_ranked_forward_events import ForwardCompletionBounds
+
+    config = runner.parallel_config
+    if runner.use_pp or runner.pcp_manager is not None or config.tensor_parallel_size != 8 or runner.dcp_size != 8:
+        return
+    runner.dyno_lean_decode_capture = ForwardCompletionBounds(cuda, cuda.current_stream(runner.device), 32)
+    runner.dyno_lean_decode_cuda = cuda
+
+
+def forward_members(output, batch):
+    if not output.scheduled_new_reqs or not _rank_returns:
+        return []
+    actual = set(batch.req_ids)
+    members = []
+    for entry in output.scheduled_new_reqs:
+        attempt = entry.req_id
+        rank = _rank_returns.pop(attempt, None)
+        if rank is not None and attempt in actual and output.num_scheduled_tokens.get(attempt, 0) > 0:
+            members.append(rank)
+    if not members:
+        return []
+    batch_id = digest(json.dumps(sorted(output.num_scheduled_tokens.items()), separators=(",", ":")))
+    return [{**rank, "batch": batch_id} for rank in members]
+
+
+def forward_region(runner, members, mode):
+    capture = getattr(runner, "dyno_lean_decode_capture", None)
+    if not members or capture is None:
+        return nullcontext()
+    stream = runner.dyno_lean_decode_cuda.current_stream(runner.device)
+    return capture.forward(mode, stream, [{**member, "mode": mode} for member in members])
+
+
+def poll_device_forward(runner):
+    capture = getattr(runner, "dyno_lean_decode_capture", None)
+    if capture is None:
+        return
+    for members, bounds in capture.poll():
+        for rank in members:
+            LOGGER.info("%s%s", MARKER, json.dumps({"schemaVersion": 1, "phase": "device", **rank, **bounds},
+                                                     separators=(",", ":")))

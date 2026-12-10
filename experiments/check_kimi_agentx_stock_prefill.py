@@ -58,6 +58,8 @@ def load_window(path, expected_sha, summary):
     if (summary["aiperf_version"], phase["kind"], phase["timing_mode"], phase["duration"], phase["concurrency"], models) != (
             HARNESS_VERSION, "profiling", "agentic_replay", duration, concurrency, [model]):
         raise ValueError("AgentX profile schedule differs from the sealed window plan")
+    if plan.get("decodeDeviceForward") is True and plan.get("decodeHandoff") is not True:
+        raise ValueError("decode device bounds require the sealed handoff observer")
     return plan
 
 
@@ -253,7 +255,7 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
     handoff, turn_rows = None, []
     if plan.get("decodeHandoff") is True:
         raw_decode = [path.read_bytes() for path in decode_logs]
-        handoff, turn_rows = decode_handoffs(raw_decode, complete)
+        handoff, turn_rows = decode_handoffs(raw_decode, complete, device_forward=plan.get("decodeDeviceForward") is True)
         sources["decodeHandoffLogSha256"] = [sha256(raw) for raw in raw_decode]
     joined, _ = join(complete, b"", native, layout, store_capture,
                      {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows,

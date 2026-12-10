@@ -56,7 +56,7 @@ def worker_output(method, rank, failed=False):
 
 
 def scheduler_output(request_hooks, scheduler_hooks, *, failed=False, selected="NixlPullConnector", stale=False,
-                     repeated_load=False):
+                     repeated_load=False, expected_ranks=None):
     incoming = Record(external_req_id="context", resumable=False)
     native = Record(request_id="decode-attempt", num_preemptions=0, status="running",
                     kv_transfer_params={"do_remote_prefill": True, "remote_request_id": "prefill-attempt",
@@ -64,7 +64,7 @@ def scheduler_output(request_hooks, scheduler_hooks, *, failed=False, selected="
     child = type(selected, (), {"engine_id": "decode-engine"})()
     connector = type("MultiConnector", (), {"_requests_to_connector": {native.request_id: 0}, "_connectors": (child,)})()
     scheduler = Record(connector=connector)
-    output = Record(failed_recving={native.request_id} if failed else ())
+    output = Record(failed_recving={native.request_id} if failed else (), expected_finished_count=expected_ranks)
     statuses = Record(FINISHED_ERROR="failed")
     ns = {"handoff": handoff, "self": scheduler, "request": native, "req": native, "num_external_computed_tokens": 63,
           "dyno_lean_turn": None, "num_new_tokens": 1, "draft_slots": 4, "context_pages": 1,

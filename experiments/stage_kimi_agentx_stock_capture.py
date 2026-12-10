@@ -34,7 +34,7 @@ GPU_INVENTORY_COMMAND = (
 
 
 def load_recipes(reference, platform, mounted_packet, account, duration_seconds, nodelist, *, store_pressure=False,
-                 lookup_service=False):
+                 lookup_service=False, decode_device=False):
     import yaml
 
     reference_raw, platform_raw = reference.read_bytes(), platform.read_bytes()
@@ -102,6 +102,8 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
                 decode.update({"PYTHONPATH": f"{decode_bootstrap}:{prior}" if prior else decode_bootstrap,
                                "DYNO_LEAN_KIMI_DECODE_HANDOFF": "1",
                                "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(PACKET_MOUNT / "decode-overlay")})
+                if decode_device:
+                    decode["DYNO_LEAN_KIMI_DECODE_DEVICE"] = "1"
         recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
     return recipes, {"referenceSlurmJobId": job_id, "layout": layout, "gpuCount": gpu_count, "nodeCount": node_count,
                      "gpusPerNode": stock["resources"]["gpus_per_node"],
@@ -117,10 +119,13 @@ def write_bootstrap(path, source_name, startup):
     (path / "sitecustomize.py").write_text(startup)
 
 
-def prepare(source, output, duration_seconds, burst_offset_us, launch=None, *, store_pressure=False, lookup_service=False):
+def prepare(source, output, duration_seconds, burst_offset_us, launch=None, *, store_pressure=False, lookup_service=False,
+            decode_device=False):
     if duration_seconds < 120 or not 0 <= burst_offset_us <= (duration_seconds - 120) * 1_000_000:
         raise ValueError("the profiling phase must contain the full predeclared 120-second burst window")
     standard = not (store_pressure or lookup_service)
+    if decode_device and not standard:
+        raise ValueError("decode device capture requires the stock handoff observer")
     overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True,
                     prefix_forward=standard, store_pressure=store_pressure, lookup_service=lookup_service)
     client_startup = f"""import os
@@ -169,7 +174,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
         raise SystemExit(f"Could not initialize the pinned Kimi decode observer: {error}") from error
 """
     if standard:
-        stage_decode(source, output / "decode-overlay")
+        stage_decode(source, output / "decode-overlay", device_forward=decode_device)
         write_bootstrap(output / "decode-bootstrap", "kimi_agentx_prefill_import.py", decode_startup)
     if launch:
         recipes, reference = launch
@@ -182,6 +187,8 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
     if standard:
         diagnostics["decodeBeforeReport"] = True
         diagnostics["decodeRankClockAnchors"] = True
+    if decode_device:
+        diagnostics["decodeDeviceForward"] = True
     if store_pressure:
         diagnostics["storePressure"] = True
     if lookup_service:
@@ -218,6 +225,7 @@ def main():
     parser.add_argument("--nodelist", help="optional common Slurm nodelist for all three arms")
     parser.add_argument("--store-pressure", action="store_true", help="use prefill store pressure in the observed arm")
     parser.add_argument("--lookup-service", action="store_true", help="use Mooncake lookup timing in the observed arm")
+    parser.add_argument("--decode-device", action="store_true", help="record CUDA stream bounds in the observed decode arm")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("use a fresh output directory")
@@ -225,10 +233,10 @@ def main():
     if (any(platform) or args.nodelist) and not all(platform):
         parser.error("recipe generation requires --reference-config, --lyris-template, --mounted-packet, and --account")
     launch = (load_recipes(*platform, args.duration_seconds, args.nodelist, store_pressure=args.store_pressure,
-                           lookup_service=args.lookup_service)
+                           lookup_service=args.lookup_service, decode_device=args.decode_device)
               if all(platform) else None)
     result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us, launch,
-                     store_pressure=args.store_pressure, lookup_service=args.lookup_service)
+                     store_pressure=args.store_pressure, lookup_service=args.lookup_service, decode_device=args.decode_device)
     print(result["windowPlanSha256"])
 
 

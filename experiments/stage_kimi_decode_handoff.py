@@ -3,9 +3,11 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+from textwrap import indent
 
+from .kimi_agentx_prefill_import import FORWARD_EVENTS, MODEL_RUNNER
 from .stage_kimi_first_decode import REQUEST, SCHEDULER, NIXL_BASE, SOURCE
-from .stage_kimi_prefill_reuse import AGENTX_REVISION, AGENTX_SCHEDULER_SHA256
+from .stage_kimi_prefill_reuse import AGENTX_MODEL_RUNNER_SHA256, AGENTX_REVISION, AGENTX_SCHEDULER_SHA256
 from .vllm_nixl_receive_probe import patch_source
 
 
@@ -14,7 +16,7 @@ ORIGINALS = {REQUEST: SOURCE[REQUEST], SCHEDULER: AGENTX_SCHEDULER_SHA256,
              NIXL_BASE: "59e7080e96c8970e7b137412fd468e0c1c96b0144883dfb31c28dc93ecea1517"}
 
 
-def stage(source, output):
+def stage(source, output, *, device_forward=False):
     import_probe = "from vllm.v1 import dyno_lean_kimi_decode_handoff as handoff\n"
     logger_import = "from vllm.logger import init_logger\n"
     request_begin = "        return cls(\n            request_id=request.request_id,"
@@ -59,7 +61,12 @@ def stage(source, output):
                                     "            handoff.worker_returns(self, dyno_lean_reads)\n")),
     }
     files = {PROBE: Path(__file__).with_name("vllm_kimi_decode_handoff.py").read_bytes()}
-    for name, digest in ORIGINALS.items():
+    originals = dict(ORIGINALS)
+    if device_forward:
+        originals[MODEL_RUNNER] = AGENTX_MODEL_RUNNER_SHA256
+        edits[MODEL_RUNNER] = device_forward_edits(logger_import, import_probe)
+        files[FORWARD_EVENTS] = Path(__file__).with_name("vllm_ranked_forward_events.py").read_bytes()
+    for name, digest in originals.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
             raise ValueError(f"{name} differs from the pinned Kimi AgentX engine")
@@ -70,7 +77,34 @@ def stage(source, output):
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
-    manifest = {"kind": "kimi-agentx-decode-handoff", "engineRevision": AGENTX_REVISION, "sourceSha256": ORIGINALS,
+    manifest = {"kind": "kimi-agentx-decode-handoff", "engineRevision": AGENTX_REVISION, "sourceSha256": originals,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
+    if device_forward:
+        manifest["deviceForward"] = True
     (output / "decode-handoff-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def device_forward_edits(logger_import, import_probe):
+    initialize = "            self.kv_connector = get_kv_connector(self.vllm_config, kv_caches_dict)\n"
+    poll = "        if not dummy_run:\n            self.draft_tokens_handler.begin_step(scheduler_output)\n"
+    before = "        # Run model.\n        if batch_desc.cg_mode == CUDAGraphMode.FULL:\n"
+    edits = [
+        (logger_import, logger_import + import_probe),
+        (initialize, initialize + "            if handoff.CAPTURE_DEVICE:\n"
+                     "                handoff.setup_device_forward(self)\n"),
+        (poll, "        if handoff.CAPTURE_DEVICE:\n            handoff.poll_device_forward(self)\n" + poll),
+        (before, "        dyno_lean_members = []\n"
+                 "        if handoff.CAPTURE_DEVICE and not dummy_run:\n"
+                 "            dyno_lean_members = handoff.forward_members(scheduler_output, input_batch)\n" + before),
+    ]
+    for mode, spaces, call in (
+        ("full", " " * 12, "model_output = self.cudagraph_manager.run_fullgraph(batch_desc)\n"),
+        ("piecewise", " " * 20, "model_output = self.cudagraph_manager.run_pw_graph(\n"
+                              "                        self.model, model_inputs\n                    )\n"),
+        ("eager", " " * 20, "model_output = self.model(**model_inputs)\n"),
+    ):
+        original = spaces + call
+        wrapped = f"{spaces}with handoff.forward_region(self, dyno_lean_members, {mode!r}):\n"
+        edits.append((original, wrapped + indent(original, "    ")))
+    return tuple(edits)

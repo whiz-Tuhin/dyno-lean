@@ -80,8 +80,10 @@ def install_decode(overlay):
     overlay = Path(overlay)
     metadata = json.loads((overlay / "decode-handoff-manifest.json").read_bytes())
     originals, staged = metadata["sourceSha256"], metadata["overlaySha256"]
+    expected = DECODE_ORIGINALS | {MODEL_RUNNER} if metadata.get("deviceForward") is True else DECODE_ORIGINALS
+    helpers = {DECODE_PROBE, FORWARD_EVENTS} if MODEL_RUNNER in expected else {DECODE_PROBE}
     if (metadata["kind"] != "kimi-agentx-decode-handoff" or metadata["engineRevision"] != ENGINE_REVISION
-            or originals.keys() != DECODE_ORIGINALS or staged.keys() != DECODE_ORIGINALS | {DECODE_PROBE}):
+            or originals.keys() != expected or staged.keys() != expected | helpers):
         raise ValueError("expected the pinned AgentX decode handoff overlay")
     install_modules(overlay, originals, staged)
 

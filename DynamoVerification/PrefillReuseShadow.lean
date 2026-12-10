@@ -532,6 +532,22 @@ structure DecodeNixlReturn where
   returnedNs : Nat
   deriving FromJson
 
+structure DecodeDeviceForward where
+  decodeAttempt : String
+  decodeEngine : String
+  prefillAttempt : String
+  prefillEngine : String
+  clock : String
+  tpRank : Nat
+  dcpRank : Nat
+  pid : Nat
+  batch : String
+  mode : String
+  streamStartEnqueuedNs : Nat
+  streamStartSeenNs : Nat
+  streamEndSeenNs : Nat
+  deriving FromJson
+
 structure DecodeHandoff where
   decodeAttempt : String
   decodeEngine : String
@@ -545,7 +561,20 @@ structure DecodeHandoff where
   externalTokens : Nat
   reportExpectedRanks : Option Nat
   workers : List DecodeNixlReturn
+  deviceForwards : Option (List DecodeDeviceForward)
   deriving FromJson
+
+private def DecodeDeviceForward.matches (gpu : DecodeDeviceForward) (rank : DecodeNixlReturn) : Bool :=
+  gpu.decodeAttempt == rank.decodeAttempt && gpu.decodeEngine == rank.decodeEngine &&
+    gpu.prefillAttempt == rank.prefillAttempt && gpu.prefillEngine == rank.prefillEngine &&
+    gpu.clock == rank.clock && gpu.pid == rank.pid && gpu.tpRank == rank.tpRank && gpu.dcpRank == rank.dcpRank
+
+private def DecodeHandoff.deviceValid (d : DecodeHandoff) (gpu : DecodeDeviceForward) (ttft : Option Nat) : Bool :=
+  RouteCalibration.isDigest gpu.batch && ["eager", "full", "piecewise"].contains gpu.mode &&
+    gpu.streamStartEnqueuedNs ≤ gpu.streamStartSeenNs && gpu.streamStartSeenNs ≤ gpu.streamEndSeenNs &&
+    (gpu.clock != d.clock || (d.admittedNs ≤ gpu.streamStartEnqueuedNs && gpu.streamStartEnqueuedNs ≤ d.firstResultNs)) &&
+    d.workers.any (fun rank => gpu.matches rank && rank.returnedNs ≤ gpu.streamStartEnqueuedNs &&
+      ttft.all (fun elapsed => gpu.streamStartEnqueuedNs - rank.returnedNs ≤ elapsed))
 
 def DecodeHandoff.valid (d : DecodeHandoff) (prefillAttempt : String) (ttft : Option Nat) : Bool :=
   [d.prefillAttempt, d.prefillEngine, d.decodeAttempt, d.decodeEngine, d.clock].all RouteCalibration.isDigest &&
@@ -557,7 +586,19 @@ def DecodeHandoff.valid (d : DecodeHandoff) (prefillAttempt : String) (ttft : Op
     d.workers.all (fun rank => rank.tpRank < 8 && rank.dcpRank == rank.tpRank && 0 < rank.pid &&
       RouteCalibration.isDigest rank.clock && rank.prefillAttempt == d.prefillAttempt &&
       rank.prefillEngine == d.prefillEngine && rank.decodeAttempt == d.decodeAttempt && rank.decodeEngine == d.decodeEngine &&
-      (rank.clock != d.clock || (d.pendingNs ≤ rank.returnedNs && rank.returnedNs ≤ d.readyNs)))
+      (rank.clock != d.clock || (d.pendingNs ≤ rank.returnedNs && rank.returnedNs ≤ d.readyNs))) &&
+    d.deviceForwards.all (fun forwards =>
+      (Std.HashSet.ofList (forwards.map (·.tpRank))).size == forwards.length &&
+      (Std.HashSet.ofList (forwards.map (·.batch))).size ≤ 1 && forwards.all (fun gpu => d.deviceValid gpu ttft))
+
+private def DecodeHandoff.allRankDeviceForwards (d : DecodeHandoff) : Bool :=
+  d.reportExpectedRanks == some 8 && d.deviceForwards.any (·.length == 8)
+
+private def DecodeHandoff.maxRankReturnToEnqueue (d : DecodeHandoff) : Nat :=
+  (d.deviceForwards.getD []).foldl (fun longest gpu =>
+    match d.workers.find? gpu.matches with
+    | none => longest
+    | some rank => max longest (gpu.streamStartEnqueuedNs - rank.returnedNs)) 0
 
 theorem DecodeHandoff.readyWaitWithinLocalInterval (d : DecodeHandoff)
     (ordered : d.pendingNs ≤ d.readyNs) (result : d.admittedNs ≤ d.firstResultNs) :
@@ -1101,13 +1142,20 @@ private def decodeHandoffSummary (natives : List NativeReuse) : List (String × 
   let eligible := natives.filter (·.prefillAttempt.isSome)
   let matched := eligible.filterMap (·.decodeHandoff)
   let ranked := matched.filter (fun d => d.workers.length == 8)
+  let instrumented := matched.filter (·.deviceForwards.isSome)
+  let completeDevice := instrumented.filter DecodeHandoff.allRankDeviceForwards
+  let device := if instrumented.isEmpty then [] else [
+    ("deviceAttemptCoverage", toJson instrumented.length),
+    ("allEightDeviceForwards", toJson completeDevice.length),
+    ("missingCompleteDeviceEvidence", toJson (instrumented.length - completeDevice.length)),
+    ("maxRankReturnToStreamEnqueueP90Ns", p90 (completeDevice.map DecodeHandoff.maxRankReturnToEnqueue))]
   if eligible.isEmpty then [] else
-    [("decodeHandoff", Json.mkObj [
+    [("decodeHandoff", Json.mkObj <| [
       ("prefillAttempts", toJson eligible.length), ("matchedDecodeAttempts", toJson matched.length),
       ("allEightNixlReturns", toJson ranked.length),
       ("pendingToReadyP90Ns", p90 (ranked.map (fun d => d.readyNs - d.pendingNs))),
       ("readyToAdmissionP90Ns", p90 (ranked.map (fun d => d.admittedNs - d.readyNs))),
-      ("admissionToFirstResultP90Ns", p90 (ranked.map (fun d => d.firstResultNs - d.admittedNs)))])]
+      ("admissionToFirstResultP90Ns", p90 (ranked.map (fun d => d.firstResultNs - d.admittedNs)))] ++ device)]
 
 private def prefixDestinationSummary (natives : List NativeReuse) : List (String × Json) :=
   let observed := natives.filter (fun n => n.prefixReplay.any (·.remote) && n.prefixForward.isSome)

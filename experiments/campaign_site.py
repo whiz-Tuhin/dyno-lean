@@ -2365,6 +2365,18 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Eight receive reports joined to the exact prefill attempt · scheduler intervals "
                                            "checked on one clock · loaded GPU measurements pending"),
                                 **recorded_receipt(decode_handoff_receipt)})
+    device_receipt = "kimi-agentx-decode-device-fixture.json"
+    device = read(campaign_dashboard.RESULTS / device_receipt)
+    device_launch = device.get("launchQualification", {})
+    if (device_launch.get("decodeDeviceForward") and device_launch.get("localSlurmDryRunPassed")
+            and set(device.get("modes", {})) == {"eager", "full", "piecewise"}
+            and all(row.get("allEightDeviceForwards") == 1 for row in device["modes"].values())
+            and device.get("missingRank", {}).get("allEightDeviceForwards") == 0):
+        hardware_checks.append({"title": "Kimi AgentX first decode forward after KV receive", "state": "STAGED",
+                                "collection": "Pinned runner with scripted CUDA events and local Slurm dry run",
+                                "status": ("Lean joined eight rank-local KV returns to the same first forward in eager and both graph modes · "
+                                           f"{device_launch['allocatedGpus']} GB300 GPUs per arm · live measurement pending"),
+                                **recorded_receipt(device_receipt)})
     capacity_receipt = "kimi-agentx-decode-capacity-fixture.json"
     capacity = read(campaign_dashboard.RESULTS / capacity_receipt)
     if (capacity.get("overlappingActiveSlotAndSharedBudgetsRejected") and capacity.get("partialRanksWithheld")
