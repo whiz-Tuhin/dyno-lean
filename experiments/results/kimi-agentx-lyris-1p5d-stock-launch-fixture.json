@@ -7,7 +7,7 @@
     "observed",
     "stock-after"
   ],
-  "captureManifestSha256": "26436edbc52e5bcb894ac9ccf8cc58a8e14c73210a6f97ec7ed7b60e3d1f0f09",
+  "captureManifestSha256": "4768d46436e89279ffb3dc4bb4198d9df790b12893c43045d6d691156480b672",
   "clientVersion": "1.0.14",
   "decodeCapacity": true,
   "decodeCapacityCoverage": true,
@@ -21,6 +21,7 @@
   "localSlurmRendererRevision": "2d9079c678e059c41d9186bbb7b14a16c414b8bc",
   "multiDpLogRejected": true,
   "onlyTracedArmInstrumentsPrefill": true,
+  "outputParityEnabledInAllArms": true,
   "powerCollectionEnabled": false,
   "prefixCausalReports": true,
   "prefixDestination": true,
@@ -29,9 +30,9 @@
   "promptEndFixedDrafts": true,
   "promptEndForward": true,
   "recipesSha256": {
-    "observed": "a1a22b5a2c72757b943299b9f68115ea04d0b5e63589d4322e5463c1e7b7a0aa",
-    "stock-after": "aac6dfc3505e0e67abfb89d6eeea6330e9f56cf28cda4c0b6a1bed2cccdc6562",
-    "stock-before": "79f6a11ec63b0070e6037c388a70629f75eebfd06ae5073c14703605f52e4f1a"
+    "observed": "d699f54aa52a647a4264ea39fb109d12fbe083ed83502fa7c4565b08daccdbf9",
+    "stock-after": "38809dd6ac0d5719c3b311c974b3827f7ab41b25b2483b3cecb2312b44890654",
+    "stock-before": "4b90eef35b5ca1c31fedbdae805f4a460232378c373278cbbf7608178d530bca"
   },
   "referenceSlurmJobId": "45722",
   "roles": {
@@ -49,6 +50,6 @@
   "schemaVersion": 1,
   "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
   "slurmNodes": 12,
-  "windowPlanSha256": "1106c9e06b79b8ab532fd6b2eabec7178861cc83145d040d04ea83d6085bfb36",
+  "windowPlanSha256": "c0e54dcde5e3b103ecd8fc71bcd6b25d74a05eaab4873687d910eacb2a10322c",
   "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
 }

@@ -2338,6 +2338,16 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Two contenders and one spare turn bound to one crossing · alternate placement "
                                            "can recover both · missing turns receive optimistic credit"),
                                 **recorded_receipt(capacity_receipt)})
+    bracket_receipt = "kimi-agentx-observer-bracket-fixture.json"
+    bracket = read(campaign_dashboard.RESULTS / bracket_receipt)
+    if (bracket.get("matchedRepeatsAccepted") and bracket.get("differentRepeatedOutputOrderWithheld")
+            and bracket.get("changedFinishReasonWithheld") and bracket.get("offerTimingDriftWithheld")
+            and bracket.get("wrongGpuAllocationRejected") and bracket.get("changedGpuSetWithheld")):
+        hardware_checks.append({"title": "Kimi AgentX stock observer bracket checks", "state": "CHECKED",
+                                "collection": "Pinned AgentX parser and scripted native-shaped journals",
+                                "status": ("Matching repeats accepted · wrong GPU counts, changed outputs, finish reasons "
+                                           "or offered-load drift invalidate the comparison · hardware runs pending"),
+                                **recorded_receipt(bracket_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

@@ -1,0 +1,11 @@
+{
+  "changedFinishReasonWithheld": true,
+  "changedGpuSetWithheld": true,
+  "differentRepeatedOutputOrderWithheld": true,
+  "kind": "kimi-agentx-observer-bracket-fixture",
+  "matchedRepeatsAccepted": true,
+  "offerTimingDriftWithheld": true,
+  "schemaVersion": 1,
+  "scope": "Scripted AgentX stock brackets, native profile fields, Slurm accounting and HTTP/completion journals",
+  "wrongGpuAllocationRejected": true
+}

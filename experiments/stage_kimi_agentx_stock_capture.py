@@ -7,8 +7,10 @@ import re
 
 from dynosim.capture import json_bytes, sha256
 from .check_kimi_agentx_stock_prefill import KIND
+from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_ENV
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
 from .kimi_agentx_single_prefill import SCOPE as PREFILL_SCOPE
+from .pin_glm_rubin_dataset import WORKLOAD
 from .stage_kimi_decode_handoff import stage as stage_decode
 from .stage_kimi_prefill_reuse import stage
 
@@ -23,6 +25,12 @@ LYRIS_TEMPLATE_SHA256 = "60cf68f4472649f37c5929120eed5a61866fbd5462d0fb0450180bb
 PACKET_MOUNT = PurePosixPath("/dyno-lean-kimi-stock")
 FRONTEND_TRACE = "/logs/dyno-lean-frontend.jsonl"
 ARMS = ("stock-before", "observed", "stock-after")
+GPU_INVENTORY_MARKER = "DYNO_LEAN_KIMI_GPU_INVENTORY"
+GPU_INVENTORY_COMMAND = (
+    f"printf '%s|%s|%s\\n' {GPU_INVENTORY_MARKER} "
+    '"${SLURM_JOB_ID:?}" "${SLURMD_NODENAME:-$(hostname -s)}" && '
+    "nvidia-smi --query-gpu=name,uuid --format=csv,noheader"
+)
 
 
 def load_recipes(reference, platform, mounted_packet, account, duration_seconds, nodelist):
@@ -41,7 +49,8 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
     if nodelist and not re.fullmatch(r"[A-Za-z0-9_,\[\]-]+", nodelist):
         raise ValueError("invalid Slurm nodelist")
     stock, template = (yaml.safe_load(raw) for raw in (reference_raw, platform_raw))
-    gpu_count = stock["resources"]["gpus_per_node"] * sum(role["nodes"] for role in stock["roles"].values())
+    node_count = sum(role["nodes"] for role in stock["roles"].values())
+    gpu_count = stock["resources"]["gpus_per_node"] * node_count
     for key in ("path", "container"):
         stock["model"][key] = template["model"][key]
     stock["slurm"].update(account=account, partition="gb300")
@@ -50,13 +59,16 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
     if nodelist:
         stock["sbatch_directives"]["nodelist"] = nodelist
     stock["telemetry"] = deepcopy(template["telemetry"])
+    setup = stock.setdefault("host_setup", {})
+    setup.setdefault("commands", []).append(GPU_INVENTORY_COMMAND)
+    setup.update(nodes="all", ignore_failure=False)
     stock.pop("post_eval")
     stock["extra_mount"] = [*template["extra_mount"], f"{mount}:{PACKET_MOUNT}"]
     common = stock["benchmark"]["env"]
     common.update(template["benchmark"]["env"])
     client_path = str(PACKET_MOUNT / "client-bootstrap")
     prior = common.get("PYTHONPATH")
-    common.update({"DURATION": str(duration_seconds), "TZ": "UTC", SENDS_ENV: SENDS_DIR,
+    common.update({"DURATION": str(duration_seconds), "TZ": "UTC", SENDS_ENV: SENDS_DIR, OUTPUT_ENV: OUTPUT_DIRECTORY,
                    "PYTHONPATH": f"{client_path}:{prior}" if prior else client_path})
     recipes = {}
     for name in ARMS:
@@ -85,7 +97,8 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
                            "DYNO_LEAN_KIMI_DECODE_HANDOFF": "1",
                            "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(PACKET_MOUNT / "decode-overlay")})
         recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
-    return recipes, {"referenceSlurmJobId": job_id, "layout": layout, "gpuCount": gpu_count,
+    return recipes, {"referenceSlurmJobId": job_id, "layout": layout, "gpuCount": gpu_count, "nodeCount": node_count,
+                     "gpusPerNode": stock["resources"]["gpus_per_node"],
                      "armOrder": list(recipes), "referenceRecipeSha256": reference_digest,
                      "platformTemplateSha256": LYRIS_TEMPLATE_SHA256}
 
@@ -110,8 +123,24 @@ if destination := os.environ.get({SENDS_ENV!r}):
         install(destination, os.environ["SLURM_JOB_ID"], capture_http=True, capture_attempts=True)
     except Exception as error:
         raise SystemExit(f"Could not initialize the pinned AgentX HTTP observer: {{error}}") from error
+if outputs := os.environ.get({OUTPUT_ENV!r}):
+    try:
+        from pathlib import Path
+        from glm_agentx_send_capture import append_journals
+        from glm_agentx_first_content_capture import OUTPUT_KIND, install_output_parity
+        from pin_glm_rubin_dataset import install_native
+        install_native()
+        directory = Path(outputs)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        emit, _ = append_journals(os.environ['SLURM_JOB_ID'], directory, kind=OUTPUT_KIND)
+        install_output_parity(emit)
+    except Exception as error:
+        raise SystemExit(f"Could not initialize the pinned AgentX output observer: {{error}}") from error
 """
     write_bootstrap(output / "client-bootstrap", "glm_agentx_send_capture.py", client_startup)
+    for script in ("glm_agentx_first_content_capture.py", "pin_glm_rubin_dataset.py"):
+        source_script = Path(__file__).with_name(script)
+        (output / "client-bootstrap" / script).write_bytes(source_script.read_bytes())
     prefill_startup = """import os
 
 if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
@@ -143,7 +172,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
                        "durationSeconds": duration_seconds, "burstOffsetNs": burst_offset_us * 1000,
                        "promptEndForward": overlay["promptEndForward"],
                        "promptEndFixedDrafts": overlay["promptEndFixedDrafts"], "decodeHandoff": True,
-                       "decodeCapacity": True, "decodeCapacityCoverage": True})
+                       "decodeCapacity": True, "decodeCapacityCoverage": True, "outputParity": True})
     (output / "window-plan.json").write_bytes(plan)
     files = {path.relative_to(output).as_posix(): sha256(path.read_bytes())
              for path in sorted(output.rglob("*")) if path.is_file()}
@@ -153,6 +182,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
                 "prefixCausalReports": overlay["prefixCausalReports"], "promptEndForward": overlay["promptEndForward"],
                 "promptEndFixedDrafts": overlay["promptEndFixedDrafts"],
                 "decodeHandoff": True, "decodeCapacity": True, "decodeCapacityCoverage": True,
+                "outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD,
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
     if launch:
         manifest.update(reference)

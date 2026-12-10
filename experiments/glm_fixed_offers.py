@@ -166,6 +166,12 @@ def read_journals(journals, job_id):
 
 def audit_observed_sends(journals, client, job_id, allocation, *, completion_digests=None, capture_timing=False):
     """Check the native HTTP coverage of a closed-loop arm without assuming fixed arrivals."""
+    return audit_observed_records(journals, profile_records(client), job_id, allocation,
+                                  completion_digests=completion_digests, capture_timing=capture_timing)
+
+
+def audit_observed_records(journals, records, job_id, allocation, *, completion_digests=None, capture_timing=False,
+                           ordered_output_occurrences=False):
     sends, origins = read_journals(journals, job_id)
     start, end = allocation
     if set(origins) != PHASES or not start <= origins["warmup"] < origins["profiling"] < end:
@@ -175,9 +181,10 @@ def audit_observed_sends(journals, client, job_id, allocation, *, completion_dig
     captured = []
     turn_bodies = Counter()
     turn_outputs = {}
+    ordered_outputs = {}
     completions = completion_digests.copy() if completion_digests is not None else None
     request_ids = set()
-    for row in profile_records(client):
+    for row in records:
         meta = row["metadata"]
         phase, conversation, turn = native_key(meta)
         request_id = meta["x_request_id"]
@@ -201,7 +208,12 @@ def audit_observed_sends(journals, client, job_id, allocation, *, completion_dig
             if (outcome is None or not completion_count or completion_count["unit"] != "tokens"
                     or type(completion_count["value"]) is not int or completion_count["value"] != outcome[0]):
                 raise ValueError("the completion journal lacks the exact native token count for an HTTP offer")
-            if turn_outputs.setdefault(turn_key, outcome) != outcome:
+            if ordered_output_occurrences:
+                key = (turn_key, witness[0])
+                if key in ordered_outputs:
+                    raise ValueError("repeated logical sends need a distinct wire order for exact output comparison")
+                ordered_outputs[key] = outcome
+            elif turn_outputs.setdefault(turn_key, outcome) != outcome:
                 raise ValueError("identical logical bodies produced different outputs within an arm")
     if sends or not all(counts.values()):
         raise ValueError("the native client and the HTTP capture have different coverage")
@@ -214,9 +226,11 @@ def audit_observed_sends(journals, client, job_id, allocation, *, completion_dig
         for _, phase, conversation, turn, sent, digest in captured:
             by_phase[phase].append((conversation, turn, digest, sent - origins[phase]))
         timing["arrivalOffsets"] = {phase: [offset for _, _, _, offset in sorted(by_phase[phase])] for phase in PHASES}
+    outputs = ([(key, outcome) for (key, _), outcome in sorted(ordered_outputs.items())] if ordered_output_occurrences
+               else sorted(turn_outputs.items()))
     return {"sendReceiptSha256": sha256(json_bytes(ledger)).hexdigest(), "capturedByPhase": counts,
             "turnBodyMultisetSha256": sha256(json_bytes(sorted(turn_bodies.items()))).hexdigest(),
-            **({"turnOutputsSha256": sha256(json_bytes(sorted(turn_outputs.items()))).hexdigest()}
+            **({"turnOutputsSha256": sha256(json_bytes(outputs)).hexdigest()}
                if completions is not None else {}),
             "missingCancelledOrOverflowByPhase": skipped, "phaseOriginsUnixNs": origins, "fixedArrivalsVerified": False,
             **timing}

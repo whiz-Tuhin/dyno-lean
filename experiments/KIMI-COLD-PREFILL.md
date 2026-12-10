@@ -385,3 +385,22 @@ When the decode scheduler has a traced, KV-ready attempt waiting, the observed a
 Two attempts can each fit when evaluated alone and still conflict when moved together. In the fixture, putting them in different earlier batches still needed the same active slot on an intervening turn. Lean accepted one moved attempt with that budget and rejected the pair. With two slots, both could move into separate batches. It also rejected double claims on the same token, input, and context-page budgets. The greedy replay checks one placement under the recorded scheduler limits. The exact maximum with all resource constraints, new KV allocations, CUDA graph execution, and GPU start time remain open. [Scheduler capacity fixture](results/kimi-agentx-decode-capacity-fixture.json)
 
 For a separate upper bound, the observer anchors each ready attempt to the first stock turn after its NIXL report. Lean reconstructs the earlier turns that could save enough time to cross the 10% p90 target. It verifies an assignment of requests to turns and a matching cut in the capacity graph. The cut gives an upper bound because it allows different requests' active-slot reservations to overlap after their first earlier turn. It also gives each move the cheapest token and input cost, so a change in speculative padding cannot rule out a crossing. Every late offer with missing readiness, rank evidence, or a gap in the turn sequence is granted one possible crossing. If even that upper bound misses, earlier admission into existing stock batches with the recorded KV readiness falls short in the replay. A passing bound leaves actual GPU start and output parity to the matched serving run. [Upper bound, greedy miss, and missing-evidence controls](results/kimi-agentx-decode-capacity-fixture.json)
+
+#### Check the traced run against the two stock repeats
+
+All three arms now pin the AgentX corpus to the same revision and verify the source digest. They also request completion token IDs and retain hashes of the exact request bytes, ordered completion tokens, and finish reason. The token-ID response field is common to the three arms, so the comparison establishes an operating point with that diagnostic enabled. The archived samples cannot supply that same output evidence. In the Lyris preflight, check the effective host setup of the original platform recipe. SRT replaces its site-wide defaults when a recipe declares `host_setup`. Carry forward any site setup and teardown so the inventory is the only added host command.
+
+Place each Slurm result under `stock-before`, `observed`, or `stock-after`. Include `job_event.json`, `benchmark.log`, `profile_export.jsonl`, `profile_export_aiperf.json`, the two journal directories `dyno-lean-http-sends` and `dyno-lean-agentx-outputs`, and the `host_setup_<node>.out` logs written before the workers start. Each host setup prints its job, node, and GPU UUIDs. The archived SRT event leaves the GPU count empty, and whole-node allocations may omit it from Slurm accounting. From the login node, save the completed job's accounting row in each arm directory.
+
+```sh
+sacct -X -n -P -j "$job" --format=JobIDRaw,State,NNodes,NodeList%2000,AllocTRES%2000 > slurm-accounting.psv
+```
+
+Run the check against the packet used for all three jobs.
+
+```sh
+python3 -B -m experiments.check_kimi_agentx_observer_bracket \
+  --packet /path/to/packet --runs /path/to/arms --output /path/to/observer-bracket.json
+```
+
+The checker binds each launch to the native job and phase clocks. It requires the same physical GPUs in all three arms and compares the warmup and profiling body multisets, ordered completion tokens and reasons, and per-offer HTTP send offsets. Repeated logical turns pair in wire order. The traced arm must stay within the stock-to-stock p90 and p99 send-time differences and within the two stock client p90 measurements for TTFT and mean inter-token latency. Only an accepted bracket supports reading the traced stock numbers as representative of the untraced stock runs at that operating point. The live trace still supplies the separate frontend TTFT and decode capacity measurements. [Bracket controls](results/kimi-agentx-observer-bracket-fixture.json)

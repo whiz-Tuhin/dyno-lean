@@ -11,12 +11,16 @@ from tempfile import TemporaryDirectory
 
 from dynosim.capture import json_bytes, sha256
 from .audit_kimi_agentx_frontend import frontend_rows
+from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_ENV
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
 from .kimi_agentx_prefill_import import (
     BLOCK_POOL, CONNECTOR_OUTPUT, DECODE_ORIGINALS, ENGINE_REVISION, KV_CACHE_MANAGER, MODEL_RUNNER, ORIGINALS, STORE_DATA,
 )
 from .kimi_agentx_single_prefill import layout_from_worker_log
-from .stage_kimi_agentx_stock_capture import ARCHIVED_RECIPES, ARMS, CONCURRENCY, FRONTEND_TRACE, PACKET_MOUNT, PREFILL_SCOPE
+from .pin_glm_rubin_dataset import WORKLOAD
+from .stage_kimi_agentx_stock_capture import (
+    ARCHIVED_RECIPES, ARMS, CONCURRENCY, FRONTEND_TRACE, GPU_INVENTORY_COMMAND, GPU_INVENTORY_MARKER, PACKET_MOUNT, PREFILL_SCOPE,
+)
 
 
 PREFILL_ENV = {
@@ -90,6 +94,11 @@ def verify_recipes(packet, manifest, reference):
         if (recipe["benchmark"]["env"][SENDS_ENV] != SENDS_DIR or recipe["benchmark"]["env"]["TZ"] != "UTC"
                 or "DYNO_LEAN_KIMI_PREFILL_OVERLAY" in recipe["roles"]["decode"]["env"]):
             raise ValueError(f"{name} has invalid benchmark or decode instrumentation")
+        if recipe["benchmark"]["env"].get(OUTPUT_ENV) != manifest.get("outputParityJournal"):
+            raise ValueError(f"{name} differs from the sealed completion capture setting")
+        if manifest.get("outputParityJournal") and (GPU_INVENTORY_COMMAND not in recipe["host_setup"]["commands"]
+                or recipe["host_setup"]["nodes"] != "all" or recipe["host_setup"]["ignore_failure"]):
+            raise ValueError(f"{name} does not capture a GPU inventory before starting the benchmark")
         benchmark, archived = recipe["benchmark"], original["benchmark"]
         if (any(benchmark[key] != value for key, value in archived.items() if key != "env")
                 or any(benchmark["env"].get(key) != value for key, value in archived["env"].items()
@@ -201,7 +210,7 @@ assert 'decode-overlay' in find_spec(worker).loader.get_code(worker).co_filename
             raise ValueError("a different vLLM build did not stop before starting decode observation")
 
 
-def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination, decode_handoff):
+def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity):
     for arm in ARMS:
         output = (directory / f"pinned-{arm}.txt").read_text()
         recipe = (packet / "recipes" / f"{arm}.yaml").read_text()
@@ -215,6 +224,8 @@ def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination,
                 or ("DYNO_LEAN_PREFILL_PREFIX_FORWARD" in output) != (prefix_forward and arm == "observed")
                 or ("DYNO_LEAN_PREFILL_DESTINATION" in output) != (prefix_destination and arm == "observed")
                 or ("DYNO_LEAN_KIMI_DECODE_" in output) != (decode_handoff and arm == "observed")
+                or (OUTPUT_ENV in output) != output_parity
+                or (GPU_INVENTORY_MARKER in output) != output_parity
                 or ("DYNO_LEAN_KIMI_PREFILL_" in output) != (arm == "observed")):
             raise ValueError(f"offline rendered Slurm request differs from the qualified {arm} recipe")
 
@@ -238,6 +249,10 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     prefix_causal = bool(manifest.get("prefixCausalReports"))
     prompt_end = bool(manifest.get("promptEndForward"))
     plan = json.loads((packet / "window-plan.json").read_bytes())
+    output_parity = manifest.get("outputParityJournal") == OUTPUT_DIRECTORY
+    if output_parity != bool(plan.get("outputParity")) or (output_parity and (
+            manifest.get("workload") != WORKLOAD or manifest.get("nodeCount") != nodes or manifest.get("gpusPerNode") != 4)):
+        raise ValueError("the output parity observer or corpus differs from the sealed plan")
     probe = packet / "prefill-overlay/vllm/v1/dyno_lean_prefill_reuse_shadow.py"
     if prompt_end != bool(plan.get("promptEndForward")) or (prompt_end and (
             not prefix_forward or b"DYNO_LEAN_PREFILL_PROMPT_END_FORWARD " not in probe.read_bytes())):
@@ -267,7 +282,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
     if decode_handoff:
         verify_decode_loader(packet, engine)
-    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination, decode_handoff)
+    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity)
     raw_worker = worker_log.read_bytes()
     archive_rows = json.loads((RESULTS / "kimi-agentx-archived-frontend-timing.json").read_bytes())["points"]
     worker_rows = json.loads((RESULTS / "kimi-agentx-worker-prefill-otel.json").read_bytes())["points"]
@@ -308,6 +323,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "decodeHandoff": decode_handoff,
         "decodeCapacity": decode_capacity,
         "decodeCapacityCoverage": capacity_coverage,
+        "outputParityEnabledInAllArms": output_parity,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

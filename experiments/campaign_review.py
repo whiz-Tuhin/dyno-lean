@@ -105,7 +105,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("kimi-agentx-archived-decode-ceiling", "kimi-agentx-decode-capacity-fixture", "kimi-agentx-decode-handoff-fixture",
+    "serving": ("kimi-agentx-archived-decode-ceiling", "kimi-agentx-observer-bracket-fixture",
+                "kimi-agentx-decode-capacity-fixture", "kimi-agentx-decode-handoff-fixture",
                 "kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-forward-fixture",
                 "glm-c640-rank-tape-scale", "glm-c640-rank-timing-qualification", "glm-c640-pool-control-screen", "glm-c640-pool-read-tail-screen",
                 "glm-c640-host-bracket-launch-qualification", "glm-c640-gather-owner-qualification",
@@ -309,6 +310,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-agentx-stock-prefill-fixture.json", "kimi-agentx-store-get-fixture.json", "kimi-agentx-archived-frontend-timing.json",
         "kimi-agentx-worker-prefill-otel.json", "kimi-agentx-stock-prefill-attempt-fixture.json",
         "kimi-agentx-archived-decode-ceiling.json", "kimi-agentx-decode-handoff-fixture.json", "kimi-agentx-decode-capacity-fixture.json",
+        "kimi-agentx-observer-bracket-fixture.json",
         "kimi-agentx-lyris-stock-launch-fixture.json", "kimi-agentx-lyris-1p5d-stock-launch-fixture.json",
         "kimi-agentx-prefix-replay-fixture.json", "kimi-agentx-prefix-forward-fixture.json", "kimi-agentx-prefix-destination-fixture.json",
         "kimi-agentx-causal-reports-fixture.json",
@@ -946,6 +948,10 @@ def receipt_summary(path: Path) -> dict:
                        overlappingActiveSlotAndSharedBudgetsRejected=record["overlappingActiveSlotAndSharedBudgetsRejected"],
                        **{key: record[key] for key in ("sharedTurnUpperBound", "alternatePlacementUpperBound", "missingTurnUpperBound",
                                                        "variablePaddingPreservedInUpperBound") if key in record})
+    if record.get("kind") == "kimi-agentx-observer-bracket-fixture":
+        summary.update({key: record[key] for key in ("scope", "matchedRepeatsAccepted", "differentRepeatedOutputOrderWithheld",
+                                                    "changedFinishReasonWithheld", "offerTimingDriftWithheld",
+                                                    "wrongGpuAllocationRejected", "changedGpuSetWithheld")})
     if record.get("kind") == "dynamo-admission-expiry-cpu":
         summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
                        upstreamUnitTests=record["upstreamUnitTests"],
