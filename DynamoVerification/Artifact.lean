@@ -432,13 +432,13 @@ def checkCohortWaitUpperBound (input : Json) : Verdict :=
 
 def checkKimiDecodeCapacity (input : Json) : Verdict :=
   let decoded : Except String (List DecodeAdmissionCapacity.Offer × List DecodeAdmissionCapacity.Turn ×
-      List DecodeAdmissionCapacity.Claim) := do
+      List DecodeAdmissionCapacity.Claim × Option DecodeAdmissionCapacity.Cut) := do
     header input "kimi-decode-capacity"
-    return (← field input "offers", ← field input "turns", ← field input "claims")
+    return (← field input "offers", ← field input "turns", ← field input "claims", ← optionalField input "cut")
   match decoded with
   | .error message => invalidInput message
-  | .ok (offers, turns, claims) =>
-    match DecodeAdmissionCapacity.check offers turns claims with
+  | .ok (offers, turns, claims, cut) =>
+    match DecodeAdmissionCapacity.check offers turns claims cut with
     | none => ⟨.rejected, "invalid_kimi_decode_capacity_witness", [], none⟩
     | some replay => ⟨.accepted, "kimi_decode_capacity_witness_checked", [("replay", replay)], none⟩
 

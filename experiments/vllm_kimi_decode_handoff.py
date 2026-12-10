@@ -69,6 +69,7 @@ def reported(scheduler, request, output):
         request.dyno_lean_decode_handoff = None
     elif "pendingNs" in trace and "readyNs" not in trace and not request.num_preemptions:
         trace["readyNs"] = monotonic_ns()
+        trace["firstObservedTurnSeq"] = getattr(scheduler, "dyno_lean_turn_seq", 0) + 1
         if not hasattr(scheduler, "dyno_lean_ready"):
             scheduler.dyno_lean_ready = {}
         scheduler.dyno_lean_ready[request.request_id] = request

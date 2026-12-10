@@ -257,6 +257,13 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         source_bytes = decode_scheduler.read_bytes()
         if not all(hook in source_bytes for hook in (b"handoff.open_turn(self)", b"handoff.close_turn(self,")):
             raise ValueError("the staged decode scheduler lacks its stock capacity hooks")
+    capacity_coverage = bool(manifest.get("decodeCapacityCoverage"))
+    if capacity_coverage != bool(plan.get("decodeCapacityCoverage")) or (capacity_coverage and not decode_capacity):
+        raise ValueError("decode readiness coverage differs from the sealed plan")
+    if capacity_coverage:
+        observer = packet / "decode-overlay/vllm/v1/dyno_lean_kimi_decode_handoff.py"
+        if b'"firstObservedTurnSeq"' not in observer.read_bytes():
+            raise ValueError("the staged decode observer cannot check the first turn after readiness")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
     if decode_handoff:
         verify_decode_loader(packet, engine)
@@ -300,6 +307,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "promptEndFixedDrafts": fixed_drafts,
         "decodeHandoff": decode_handoff,
         "decodeCapacity": decode_capacity,
+        "decodeCapacityCoverage": capacity_coverage,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

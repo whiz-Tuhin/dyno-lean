@@ -1,11 +1,30 @@
 {
+  "alternatePlacementUpperBound": {
+    "checkedLateOffers": 2,
+    "maxAdditionalCrossings": 2,
+    "relaxedPlacementCrossings": 2,
+    "unscoredLateOffersGranted": 0
+  },
   "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "invalidCutAndOverbookedMatchingRejected": true,
   "kind": "kimi-agentx-decode-capacity-fixture",
   "missingTurnPauseAndDuplicateOfferRejected": true,
+  "missingTurnUpperBound": {
+    "checkedLateOffers": 0,
+    "maxAdditionalCrossings": 2,
+    "relaxedPlacementCrossings": 0,
+    "unscoredLateOffersGranted": 2
+  },
   "overlappingActiveSlotAndSharedBudgetsRejected": true,
   "partialRanksWithheld": true,
   "schemaVersion": 1,
   "scope": "Pinned scheduler hooks with scripted stock batches and NIXL readiness",
+  "sharedTurnUpperBound": {
+    "checkedLateOffers": 2,
+    "maxAdditionalCrossings": 1,
+    "relaxedPlacementCrossings": 1,
+    "unscoredLateOffersGranted": 0
+  },
   "singleSlotReplay": {
     "additionalCrossings": 1,
     "assignedEarlierTurns": 1,
@@ -25,5 +44,6 @@
     "projectedP90Ns": 800,
     "recordedTurns": 4,
     "targetNs": 900
-  }
+  },
+  "variablePaddingPreservedInUpperBound": true
 }

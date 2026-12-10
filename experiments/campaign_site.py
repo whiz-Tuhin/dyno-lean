@@ -2328,6 +2328,16 @@ def snapshot(state: Path) -> dict:
                                 "status": ("One spare active slot supports one earlier admission · overlapping slot and "
                                            "batch budget claims rejected · loaded capacity measurements pending"),
                                 **recorded_receipt(capacity_receipt)})
+    if (capacity.get("sharedTurnUpperBound", {}).get("maxAdditionalCrossings") == 1
+            and capacity.get("alternatePlacementUpperBound", {}).get("maxAdditionalCrossings") == 2
+            and capacity.get("missingTurnUpperBound", {}).get("unscoredLateOffersGranted") == 2
+            and capacity.get("invalidCutAndOverbookedMatchingRejected")
+            and capacity.get("variablePaddingPreservedInUpperBound")):
+        hardware_checks.append({"title": "Kimi AgentX upper bound across earlier decode placements", "state": "CHECKED",
+                                "collection": "Pinned scheduler fixture and matching certificates checked in Lean",
+                                "status": ("Two contenders and one spare turn bound to one crossing · alternate placement "
+                                           "can recover both · missing turns receive optimistic credit"),
+                                **recorded_receipt(capacity_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

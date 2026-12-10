@@ -14,7 +14,7 @@ from .audit_glm_c640 import check
 from .check_glm_pair_witness import LEAN
 from .kimi_agentx_decode_join import decode_handoffs
 from .qualify_kimi_decode_handoff import hooks
-from .replay_kimi_decode_capacity import COMMAND, check_capacity, propose
+from .replay_kimi_decode_capacity import COMMAND, check_capacity, maximum_crossing_cut, propose
 from .stage_kimi_decode_handoff import SCHEDULER, stage
 
 
@@ -82,7 +82,7 @@ def qualify(source, lean):
         raise ValueError("the staged hooks did not capture the stock scheduling sequence and its budgets")
     offers = [{"offerId": name, "frontendTtftNs": ttft,
                "stock": {**handoffs[name]["stockTurn"], **{key: handoffs[name][key] for key in
-                         ("decodeEngine", "clock", "readyNs", "admittedNs", "firstResultNs")}}}
+                         ("decodeEngine", "clock", "readyNs", "admittedNs", "firstResultNs", "firstObservedTurnSeq")}}}
               for name, ttft in (("A", 1000), ("B", 980))]
     packet = {"schemaVersion": 1, "kind": "kimi-decode-capacity", "offers": offers, "turns": turns}
 
@@ -121,11 +121,56 @@ def qualify(source, lean):
         **handoffs[row["offerId"]], "workers": [{}] * 7}}} for row in offers]
     if check_capacity(rows, turns, lean)["leanVerdict"]["details"]["replay"]["assignedEarlierTurns"]:
         raise ValueError("an incomplete NIXL group obtained capacity credit")
+
+    def verify_cut(cut_offers, cut_turns, status="accepted", cut=None):
+        if cut is None:
+            cut = maximum_crossing_cut(cut_offers, cut_turns)
+        artifact = {**packet, "offers": cut_offers, "turns": cut_turns, "claims": [], "cut": cut}
+        return check(lean, artifact, status, command=COMMAND)
+
+    # Both candidates can use the first turn, but its one active slot can only
+    # help one. Empty token budgets on later turns make the upper bound tight.
+    limited = [{**turn, "tokensLeft": 0} if turn["seq"] in (2, 3) else turn for turn in turns]
+    cut = maximum_crossing_cut(offers, limited)
+    bound = verify_cut(offers, limited, cut=cut)["details"]["replay"]["crossingUpperBound"]
+    if bound != {"checkedLateOffers": 2, "unscoredLateOffersGranted": 0,
+                 "relaxedPlacementCrossings": 1, "maxAdditionalCrossings": 1}:
+        raise ValueError("Lean did not cap two individually plausible crossings at one shared turn")
+    bad_cut = {**cut, "sourceTurns": []}
+    if verify_cut(offers, limited, "rejected", cut=bad_cut)["reason"] != "invalid_kimi_decode_capacity_witness":
+        raise ValueError("a cut omitted the capacity of a reachable earlier turn")
+    bad_matching = {**cut, "matching": same_turn}
+    if verify_cut(offers, limited, "rejected", cut=bad_matching)["reason"] != "invalid_kimi_decode_capacity_witness":
+        raise ValueError("the relaxed matching overbooked one decode turn")
+
+    # A initially uses the first turn. B can use only that turn, so the residual
+    # path must move A to a different turn to certify both crossings.
+    alternate = [{**offers[1], "offerId": "A", "frontendTtftNs": 980},
+                 {**offers[0], "offerId": "B", "frontendTtftNs": 1010}]
+    alternate_cut = maximum_crossing_cut(alternate, turns)
+    if alternate_cut["matching"] != [{"offerId": "A", "earlierSeq": 2}, {"offerId": "B", "earlierSeq": 1}]:
+        raise ValueError("the residual path did not reassign A to admit B")
+    augmented = verify_cut(alternate, turns, cut=alternate_cut)["details"]["replay"]["crossingUpperBound"]
+    if augmented["maxAdditionalCrossings"] != 2 or augmented["relaxedPlacementCrossings"] != 2:
+        raise ValueError("the relaxed placement failed to reassign a flexible offer")
+
+    padding_relaxed = [{**turn, "tokensLeft": 1, "inputsLeft": 1, "pagesLeft": 0} if turn["seq"] == 1 else turn
+                       for turn in limited]
+    if propose(offers, padding_relaxed) or verify_cut(offers, padding_relaxed)["details"]["replay"]["crossingUpperBound"] != bound:
+        raise ValueError("stock padding was incorrectly imposed on the optimistic crossing bound")
+
+    uncovered = verify_cut(offers, turns[1:])["details"]["replay"]["crossingUpperBound"]
+    if uncovered != {"checkedLateOffers": 0, "unscoredLateOffersGranted": 2,
+                    "relaxedPlacementCrossings": 0, "maxAdditionalCrossings": 2}:
+        raise ValueError("missing turn coverage was used to rule out a possible crossing")
     return {"schemaVersion": 1, "kind": "kimi-agentx-decode-capacity-fixture", "engineRevision": manifest["engineRevision"],
             "scope": "Pinned scheduler hooks with scripted stock batches and NIXL readiness",
             "singleSlotReplay": single, "twoSlotReplay": both,
             "overlappingActiveSlotAndSharedBudgetsRejected": True,
-            "missingTurnPauseAndDuplicateOfferRejected": True, "partialRanksWithheld": True}
+            "missingTurnPauseAndDuplicateOfferRejected": True, "partialRanksWithheld": True,
+            "sharedTurnUpperBound": bound, "alternatePlacementUpperBound": augmented,
+            "missingTurnUpperBound": uncovered, "invalidCutAndOverbookedMatchingRejected": True,
+            "variablePaddingPreservedInUpperBound": True}
 
 
 if __name__ == "__main__":

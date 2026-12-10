@@ -31,6 +31,7 @@ structure StockAdmission where
   tokens : Nat
   inputs : Nat
   pages : Nat
+  firstObservedTurnSeq : Option Nat
   deriving FromJson
 
 structure Offer where
@@ -44,12 +45,27 @@ structure Claim where
   earlierSeq : Nat
   deriving FromJson
 
+structure CutTurn where
+  decodeEngine : String
+  clock : String
+  schedulerPid : Nat
+  seq : Nat
+  deriving FromJson
+
+structure Cut where
+  sourceOffers : List String
+  sourceTurns : List CutTurn
+  matching : List Claim
+  deriving FromJson
+
 private abbrev TurnKey := String × String × Nat × Nat
 
 private def Turn.key (t : Turn) : TurnKey := (t.decodeEngine, t.clock, t.schedulerPid, t.seq)
 
 private def StockAdmission.keyAt (s : StockAdmission) (seq : Nat) : TurnKey :=
   (s.decodeEngine, s.clock, s.schedulerPid, seq)
+
+private def CutTurn.key (t : CutTurn) : TurnKey := (t.decodeEngine, t.clock, t.schedulerPid, t.seq)
 
 private def Turn.valid (t : Turn) : Bool :=
   RouteCalibration.isDigest t.decodeEngine && RouteCalibration.isDigest t.clock &&
@@ -73,7 +89,7 @@ private def Use.fits (u : Use) (t : Turn) : Bool :=
 
 private def reserve (turns : Std.HashMap TurnKey Turn) (uses : Std.HashMap TurnKey Use)
     (s : StockAdmission) (seq : Nat) : Option (Std.HashMap TurnKey Use × Nat) := do
-  if !(0 < seq && seq < s.seq) then none else
+  if !(0 < seq && seq < s.seq && s.firstObservedTurnSeq.all (· ≤ seq)) then none else
     let earlier ← turns[s.keyAt seq]?
     let original ← turns[s.keyAt s.seq]?
     if !(earlier.hasStockForward && s.readyNs ≤ earlier.openedNs && earlier.sealedNs < original.sealedNs &&
@@ -98,8 +114,78 @@ private def reserve (turns : Std.HashMap TurnKey Turn) (uses : Std.HashMap TurnK
 private def p90 (values : List Nat) : Option Nat :=
   values.mergeSort[(90 * values.length + 99) / 100 - 1]?
 
+/-- Missing coverage invalidates the attempt's replay, so the upper bound can grant
+it one crossing. A closed hold interval must preserve each individual stock turn. -/
+private def crossingTurns (byTurn : Std.HashMap TurnKey Turn) (s : StockAdmission) (needed : Nat) :
+    Option (List Nat) := do
+  let first ← s.firstObservedTurnSeq
+  let start ← byTurn[s.keyAt first]?
+  let stock ← byTurn[s.keyAt s.seq]?
+  if !(0 < first && first ≤ s.seq && s.readyNs ≤ start.openedNs && stock.hasStockForward &&
+      stock.openedNs ≤ s.admittedNs && s.admittedNs ≤ stock.sealedNs && stock.sealedNs ≤ s.firstResultNs) then none else
+    let mut available := true
+    let mut candidates := []
+    let mut next := stock
+    for offset in [0:s.seq - first] do
+      let seq := s.seq - offset - 1
+      let turn ← byTurn[s.keyAt seq]?
+      if !(turn.sealedNs ≤ next.openedNs) then return ← none
+      available := available && turn.unpausedNoPreemption && 0 < turn.activeLeft
+      -- Every new first forward needs at least one token and one input. Its
+      -- actual padding and page cost can change when it moves to another batch.
+      if available && turn.hasStockForward && needed ≤ stock.sealedNs - turn.sealedNs &&
+          0 < turn.tokensLeft && 0 < turn.inputsLeft then
+        candidates := seq :: candidates
+      next := turn
+    return candidates
+
+private def Turn.crossingCapacity (t : Turn) : Nat := min t.activeLeft (min t.tokensLeft t.inputsLeft)
+
+/-- Every selected offer either pays its own edge across the cut or consumes
+capacity on a source-side turn. The cut can disregard overlapping holds between
+different offers, which only expands its coverage. -/
+theorem crossingCutUpper (outside inside outsideOffers insideCapacity : Nat)
+    (outsideBound : outside ≤ outsideOffers) (insideBound : inside ≤ insideCapacity) :
+    outside + inside ≤ outsideOffers + insideCapacity := Nat.add_le_add outsideBound insideBound
+
+private def checkCut (offers : List Offer) (byTurn : Std.HashMap TurnKey Turn) (target : Nat) (cut : Cut) :
+    Option Json := do
+  let mut incomplete := 0
+  let mut edges : Std.HashMap String (List TurnKey) := {}
+  for offer in offers do
+    if target < offer.frontendTtftNs then
+      let candidate := offer.stock.bind fun stock =>
+        (crossingTurns byTurn stock (offer.frontendTtftNs - target)).map (·.map stock.keyAt)
+      match candidate with
+      | some slots => edges := edges.insert offer.offerId slots
+      | none => incomplete := incomplete + 1
+  let sourceOffers := Std.HashSet.ofList cut.sourceOffers
+  let sourceTurns := Std.HashSet.ofList (cut.sourceTurns.map (·.key))
+  if sourceOffers.size != cut.sourceOffers.length || sourceTurns.size != cut.sourceTurns.length then none else
+    let mut capacity := 0
+    for turn in cut.sourceTurns do
+      let t ← byTurn[turn.key]?
+      capacity := capacity + t.crossingCapacity
+    for offer in cut.sourceOffers do
+      let available ← edges[offer]?
+      if !available.all sourceTurns.contains then return ← none
+    let cost := edges.size - sourceOffers.size + capacity
+    let mut matched : Std.HashSet String := {}
+    let mut used : Std.HashMap TurnKey Nat := {}
+    for assignment in cut.matching do
+      let available ← edges[assignment.offerId]?
+      let key ← available.find? (fun (_, _, _, seq) => seq == assignment.earlierSeq)
+      let t ← byTurn[key]?
+      let before := used[key]?.getD 0
+      if matched.contains assignment.offerId || !(before < t.crossingCapacity) then return ← none
+      matched := matched.insert assignment.offerId
+      used := used.insert key (before + 1)
+    if matched.size != cost then none else
+      return Json.mkObj [("checkedLateOffers", toJson edges.size), ("unscoredLateOffersGranted", toJson incomplete),
+        ("relaxedPlacementCrossings", toJson cost), ("maxAdditionalCrossings", toJson (cost + incomplete))]
+
 /-- A checked placement uses only stock slack and holds the extra active slot until stock admission. -/
-def check (offers : List Offer) (turns : List Turn) (claims : List Claim) : Option Json := do
+def check (offers : List Offer) (turns : List Turn) (claims : List Claim) (cut : Option Cut := none) : Option Json := do
   let byOffer := Std.HashMap.ofList (offers.map fun o => (o.offerId, o))
   let byTurn := Std.HashMap.ofList (turns.map fun t => (t.key, t))
   if offers.isEmpty || byOffer.size != offers.length || byTurn.size != turns.length ||
@@ -118,10 +204,12 @@ def check (offers : List Offer) (turns : List Turn) (claims : List Claim) : Opti
     let target := baseline * 9 / 10
     let revised := offers.map fun o => o.frontendTtftNs - (advanced[o.offerId]?.getD 0)
     let atTarget := offers.countP (fun o => o.frontendTtftNs ≤ target)
-    return Json.mkObj [
+    let upper ← cut.mapM (checkCut offers byTurn target)
+    return Json.mkObj <| [
       ("offers", toJson offers.length), ("recordedTurns", toJson turns.length), ("assignedEarlierTurns", toJson advanced.size),
       ("baselineP90Ns", toJson baseline), ("targetNs", toJson target), ("projectedP90Ns", toJson (p90 revised)),
       ("crossingsNeeded", toJson ((90 * offers.length + 99) / 100 - atTarget)),
-      ("additionalCrossings", toJson (revised.countP (· ≤ target) - atTarget))]
+      ("additionalCrossings", toJson (revised.countP (· ≤ target) - atTarget))] ++
+      (upper.map (fun bound => [("crossingUpperBound", bound)])).getD []
 
 end DynamoVerification.DecodeAdmissionCapacity

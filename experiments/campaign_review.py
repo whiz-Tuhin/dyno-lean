@@ -943,7 +943,9 @@ def receipt_summary(path: Path) -> dict:
                        missingRankWithheld=record["missingRankWithheld"], mixedClockVerdict=record["mixedClockVerdict"])
     if record.get("kind") == "kimi-agentx-decode-capacity-fixture":
         summary.update(scope=record["scope"], singleSlotReplay=record["singleSlotReplay"], twoSlotReplay=record["twoSlotReplay"],
-                       overlappingActiveSlotAndSharedBudgetsRejected=record["overlappingActiveSlotAndSharedBudgetsRejected"])
+                       overlappingActiveSlotAndSharedBudgetsRejected=record["overlappingActiveSlotAndSharedBudgetsRejected"],
+                       **{key: record[key] for key in ("sharedTurnUpperBound", "alternatePlacementUpperBound", "missingTurnUpperBound",
+                                                       "variablePaddingPreservedInUpperBound") if key in record})
     if record.get("kind") == "dynamo-admission-expiry-cpu":
         summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
                        upstreamUnitTests=record["upstreamUnitTests"],
