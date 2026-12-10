@@ -257,6 +257,22 @@ def checkAdpPaddingTrace (input : Json) : Verdict :=
       ⟨.accepted, "adp_padding_intervals_checked", ServingTraceTail.adpPaddingTraceSummary passes offers, none⟩
     else ⟨.rejected, "invalid_adp_padding_trace", [], none⟩
 
+def checkAdpElisionFixture (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.AdpElisionCase) := do
+    header input "glm-adp-elision-cpu"
+    field input "cases"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok rows =>
+    let passed := rows.filter (·.valid)
+    let skipped := passed.filter (fun row => ServingTraceTail.adpCanElide row.enabled row.ranks)
+    let details := [("cases", toJson rows.length), ("passed", toJson passed.length),
+                    ("elided", toJson (skipped.map (·.name))),
+                    ("rejectedCases", toJson ((rows.filter (! ·.valid)).map (·.name)))]
+    if !rows.isEmpty && passed.length == rows.length && !skipped.isEmpty then
+      ⟨.accepted, "adp_elision_cpu_cases_checked", details, none⟩
+    else ⟨.rejected, "adp_elision_cpu_cases_rejected", details, none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"

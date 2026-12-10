@@ -266,6 +266,76 @@ theorem paddingOnlyPreservesRealWork (pass : AdpForwardPass)
     have zero := beq_iff_eq.mp (allZero rank member)
     omega
 
+structure AdpElisionRank where
+  rows : Nat
+  realRows : Nat
+  encoderRows : Nat
+  hasPendingDummy : Bool
+  scheduledPendingDummy : Bool
+  pendingGeneration : Bool
+  preparedDummy : Bool
+  previousBatch : Bool
+  deriving FromJson
+
+def AdpElisionRank.valid (rank : AdpElisionRank) : Bool :=
+  rank.realRows ≤ rank.rows && (!rank.scheduledPendingDummy || rank.hasPendingDummy) &&
+    (!rank.preparedDummy || rank.hasPendingDummy) && (!rank.scheduledPendingDummy || rank.realRows < rank.rows) &&
+    (!rank.pendingGeneration || rank.scheduledPendingDummy)
+
+def AdpElisionRank.canElide (rank : AdpElisionRank) : Bool :=
+  rank.rows == 1 && rank.realRows == 0 && rank.encoderRows == 0 && rank.pendingGeneration &&
+    !rank.preparedDummy && !rank.previousBatch
+
+def adpCanElide (enabled : Bool) (ranks : List AdpElisionRank) : Bool :=
+  enabled && !ranks.isEmpty && ranks.all (·.canElide)
+
+theorem adpElisionLeavesRealOrCarriedWork (enabled : Bool) (ranks : List AdpElisionRank) (rank : AdpElisionRank)
+    (member : rank ∈ ranks) (work : 0 < rank.realRows ∨ 0 < rank.encoderRows ∨ rank.previousBatch = true) :
+    adpCanElide enabled ranks = false := by
+  cases result : adpCanElide enabled ranks with
+  | false => rfl
+  | true =>
+    have allRanks : ranks.all (·.canElide) = true := by
+      simp only [adpCanElide, Bool.and_eq_true] at result
+      exact result.2
+    have safe := List.all_eq_true.mp allRanks rank member
+    simp [AdpElisionRank.canElide] at safe
+    rcases work with real | encoder | prior
+    · omega
+    · omega
+    · simp_all
+
+structure AdpElisionObservation where
+  canQueue : Bool
+  localHasBatch : Bool
+  pendingCleared : Bool
+  removedDummy : Bool
+  freedPrimary : Nat
+  freedDraft : Nat
+  freedSpeculative : Nat
+  fullTeardown : Nat
+  deriving FromJson
+
+structure AdpElisionCase where
+  name : String
+  enabled : Bool
+  ranks : List AdpElisionRank
+  observed : List AdpElisionObservation
+  deriving FromJson
+
+def AdpElisionCase.valid (row : AdpElisionCase) : Bool :=
+  let skip := adpCanElide row.enabled row.ranks
+  let queue := !skip && row.ranks.all (0 < ·.rows)
+  !row.name.isEmpty && row.ranks.length == 2 && row.ranks.length == row.observed.length &&
+    row.ranks.all (·.valid) && (row.ranks.zip row.observed).all fun (rank, observation) =>
+      let removeDummy := !queue && rank.hasPendingDummy
+      let freeIndividualPools := removeDummy && !rank.preparedDummy
+      observation.canQueue == queue && observation.localHasBatch == (!skip && 0 < rank.rows) &&
+        observation.pendingCleared && observation.removedDummy == removeDummy &&
+        observation.freedPrimary == freeIndividualPools.toNat && observation.freedDraft == freeIndividualPools.toNat &&
+        observation.freedSpeculative == freeIndividualPools.toNat &&
+        observation.fullTeardown == (removeDummy && rank.preparedDummy).toNat
+
 def AdpForwardPass.startNs (pass : AdpForwardPass) : Nat :=
   pass.ranks.foldl (fun latest row => max latest row.startedNs) 0
 

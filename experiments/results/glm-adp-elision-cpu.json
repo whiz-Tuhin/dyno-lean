@@ -1,0 +1,1114 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-adp-elision-cpu",
+  "cases": [
+    {
+      "name": "stock_keeps_two_fresh_dummies",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "skip_two_fresh_dummies",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": false,
+          "localHasBatch": false,
+          "pendingCleared": true,
+          "removedDummy": true,
+          "freedPrimary": 1,
+          "freedDraft": 1,
+          "freedSpeculative": 1,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": false,
+          "localHasBatch": false,
+          "pendingCleared": true,
+          "removedDummy": true,
+          "freedPrimary": 1,
+          "freedDraft": 1,
+          "freedSpeculative": 1,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "peer_has_real_work",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 1,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "mixed_local_batch",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 2,
+          "realRows": 1,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "legacy_dummy_cannot_roll_back",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "prior_forward_still_live",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": true
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "an_encoder_step_is_waiting",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 1,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "context_dummy_keeps_its_forward",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "prepared_dummy_keeps_its_forward",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": true,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "stock_empty_rank_veto",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 0,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": false,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": true,
+          "freedPrimary": 1,
+          "freedDraft": 1,
+          "freedSpeculative": 1,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": false,
+          "localHasBatch": false,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "rollback_uses_full_teardown_for_prepared_dummy",
+      "enabled": true,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": true,
+          "previousBatch": false
+        },
+        {
+          "rows": 0,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": false,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": true,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 1
+        },
+        {
+          "canQueue": false,
+          "localHasBatch": false,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    }
+  ],
+  "status": "cpu_qualified",
+  "sourceSha256": "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c",
+  "candidateSha256": "9409fab8c80ec653a16f6e250f761997f5a5e6c9ded81817483b8a3832a72464",
+  "leanVerdict": {
+    "details": {
+      "cases": 11,
+      "elided": [
+        "skip_two_fresh_dummies"
+      ],
+      "passed": 11,
+      "rejectedCases": []
+    },
+    "reason": "adp_elision_cpu_cases_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "stockCases": [
+    {
+      "name": "stock_keeps_two_fresh_dummies",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "skip_two_fresh_dummies",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "peer_has_real_work",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 1,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "mixed_local_batch",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 2,
+          "realRows": 1,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "legacy_dummy_cannot_roll_back",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "prior_forward_still_live",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": true
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "an_encoder_step_is_waiting",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 1,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "context_dummy_keeps_its_forward",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "prepared_dummy_keeps_its_forward",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": true,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": true,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "stock_empty_rank_veto",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": false,
+          "previousBatch": false
+        },
+        {
+          "rows": 0,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": false,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": true,
+          "freedPrimary": 1,
+          "freedDraft": 1,
+          "freedSpeculative": 1,
+          "fullTeardown": 0
+        },
+        {
+          "canQueue": false,
+          "localHasBatch": false,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    },
+    {
+      "name": "rollback_uses_full_teardown_for_prepared_dummy",
+      "enabled": false,
+      "ranks": [
+        {
+          "rows": 1,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": true,
+          "scheduledPendingDummy": true,
+          "pendingGeneration": true,
+          "preparedDummy": true,
+          "previousBatch": false
+        },
+        {
+          "rows": 0,
+          "realRows": 0,
+          "encoderRows": 0,
+          "hasPendingDummy": false,
+          "scheduledPendingDummy": false,
+          "pendingGeneration": false,
+          "preparedDummy": false,
+          "previousBatch": false
+        }
+      ],
+      "observed": [
+        {
+          "canQueue": false,
+          "localHasBatch": true,
+          "pendingCleared": true,
+          "removedDummy": true,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 1
+        },
+        {
+          "canQueue": false,
+          "localHasBatch": false,
+          "pendingCleared": true,
+          "removedDummy": false,
+          "freedPrimary": 0,
+          "freedDraft": 0,
+          "freedSpeculative": 0,
+          "fullTeardown": 0
+        }
+      ]
+    }
+  ],
+  "negativeControls": {
+    "skippedRealWork": {
+      "details": {
+        "cases": 11,
+        "elided": [
+          "skip_two_fresh_dummies"
+        ],
+        "passed": 10,
+        "rejectedCases": [
+          "peer_has_real_work"
+        ]
+      },
+      "reason": "adp_elision_cpu_cases_rejected",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    },
+    "leakedDraftAllocation": {
+      "details": {
+        "cases": 11,
+        "elided": [],
+        "passed": 10,
+        "rejectedCases": [
+          "skip_two_fresh_dummies"
+        ]
+      },
+      "reason": "adp_elision_cpu_cases_rejected",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    }
+  },
+  "scope": "Pinned PyExecutor methods on two CPU rank fixtures with a captured collective vote"
+}

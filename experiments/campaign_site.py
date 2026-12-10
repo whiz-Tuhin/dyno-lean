@@ -1798,6 +1798,16 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
     hardware_checks.extend(glm_rubin_handoff_rows(state))
+    padding_fixture_name = "glm-adp-elision-cpu.json"
+    padding_fixture = read(campaign_dashboard.RESULTS / padding_fixture_name)
+    padding_verdict = padding_fixture.get("leanVerdict", {})
+    if padding_fixture.get("status") == "cpu_qualified" and padding_verdict.get("status") == "accepted":
+        detail = padding_verdict["details"]
+        hardware_checks.append({"title": "Rhea GLM padding-only skip CPU fixture", "state": "CHECKED",
+                                "collection": "Pinned executor · CPU replay",
+                                "status": (f"{detail['passed']}/{detail['cases']} cases checked · skipped only "
+                                           f"{len(detail['elided'])} fresh dummy-only case · GPU effect unmeasured"),
+                                **recorded_receipt(padding_fixture_name)})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
