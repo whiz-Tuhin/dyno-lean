@@ -30,6 +30,19 @@ python3 -B -m experiments.stage_kimi_prefill_reuse "<int-5 source>" "<observer o
 python3 -B -m experiments.qualify_kimi_agentx_lookup "<int-5 source>" "<observer output>" "<receipt.json>" --ht1-overlay
 ```
 
+#### Join client offers to the original engine attempts
+
+The original NIXL pull connector sends the prefill engine ID, attempt ID, and registration generation with the handoff. The observer records the same tuple at the prefill producer, at the router where it still has the client offer ID, and when decode registers the handoff. The logs carry hashes. The router keeps its stock headers, routing decisions, and transfer parameters. A full local prefix hit can still register a handoff. Use the separate transfer and GPU records to measure bytes and timing.
+
+Set `DYNO_LEAN_HT1_HANDOFF_SCOPE` to the same fresh run ID in the observed router and both engine roles. Stage the router and engine files alongside the lookup observer, and retain the router and native standard-output logs. Pass an independent client census with `kind` set to `kimi-ht1-independent-offers`, the same `scope`, and an `offerIds` array covering every warmup and profiling offer. Lean rejects mixed runs, duplicate mappings and unexpected router offers. A missing native side or a different registration generation leaves coverage incomplete. Accepted output includes the hashed native prefill and decode attempt for each offered request. Join those attempts to the capacity, GPU and content-token records in the next diagnostic.
+
+```sh
+python3 -B -m experiments.stage_kimi_ht1_handoff stage "<SOLIS Git repo>" "<vLLM Git repo>" "<handoff output>"
+python3 -B -m experiments.stage_kimi_ht1_handoff check offers.json joined-input.json router.log prefill.log decode.log
+```
+
+The CPU qualification runs the original SOLIS router over loopback and uses the exact NIXL producer and recipient methods with scripted blocks. Both offers joined, including a full local hit. Stock, observer-disabled and observer-enabled runs produced identical upstream HTTP requests and client replies. Lean accepted all **101,115** offers in a synthetic census at the original run's size. Removing one decode record kept all offers in the census and produced an inconclusive verdict. The hardware capture still needs the independent ledger, loaded image manifest, calibrated batch traces, and stock brackets. [Identity qualification](results/kimi-ht1-handoff-identity-qualification.json)
+
 For a new Dynamo baseline, preserve the model, draft settings and trace corpus, seal the actual loaded runtime and GPU placement, and retain every warmup and profiling offer. Capture body and token digests, wire send offsets, both AgentX first-token metrics, ordered completion digests and finish reasons. Compare the traced start with fresh stock starts on either side. Join the same offer and winning attempt to **lookup completion, KV-load start and successful return, the queued store-write path, prefill eligibility and actual GPU issue**. Check for time in the foreground store submission, and check the separate allocation gate when saves hold blocks needed by waiting requests. Concurrent GPU work or a pending KV load can keep an offer waiting even after store work ends. [Existing attempt, rank and lease checks](KIMI-COLD-PREFILL.md#measure-before-first-scheduling) · [Observer controls](KIMI-COLD-PREFILL.md#check-the-traced-run-against-the-two-stock-repeats)
 
 ### A background save can still constrain prefill admission

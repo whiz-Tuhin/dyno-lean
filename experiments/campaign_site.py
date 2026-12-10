@@ -2676,6 +2676,17 @@ def snapshot(state: Path) -> dict:
                                     "status": (f"Overlay {ht1_lookup['engineRevision'][:9]} · {len(ht1_lookup['cases'])} native CPU cases · "
                                                "live image receipt and exact offer ledger pending"),
                                     **recorded_receipt(ht1_lookup_name)})
+        ht1_handoff_name = "kimi-ht1-handoff-identity-qualification.json"
+        ht1_handoff = read(campaign_dashboard.RESULTS / ht1_handoff_name)
+        identity = ht1_handoff.get("leanVerdict", {})
+        if (ht1_handoff.get("manifest", {}).get("engineRevision") == ht1_build.get("overlayRevision")
+                and identity.get("reason") == "original_ht1_handoff_identity_checked"
+                and ht1_handoff.get("httpRequestsAndResponsesUnchanged") is True):
+            hardware_checks.append({"title": "Original Kimi AgentX c1280 request identity",
+                                    "state": "STAGED", "collection": "Original router over loopback · pinned NIXL methods on CPU",
+                                    "status": (f"{identity['details']['joinedCount']} offers joined to native attempts · "
+                                               "stock HTTP and transfer IDs preserved · loaded trace pending"),
+                                    **recorded_receipt(ht1_handoff_name)})
     store_pressure_receipt = "kimi-mooncake-store-pressure.json"
     store_pressure = read(campaign_dashboard.RESULTS / store_pressure_receipt)
     store_pressure_verdict = store_pressure.get("leanVerdict", {})

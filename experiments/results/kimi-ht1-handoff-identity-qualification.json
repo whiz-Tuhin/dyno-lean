@@ -1,0 +1,134 @@
+{
+  "controls": {
+    "duplicateDecode": {
+      "reason": "invalid_or_conflicting_ht1_handoff_identity",
+      "status": "rejected"
+    },
+    "missingDecode": {
+      "reason": "incomplete_ht1_handoff_identity",
+      "status": "inconclusive"
+    },
+    "otherRun": {
+      "reason": "invalid_or_conflicting_ht1_handoff_identity",
+      "status": "rejected"
+    },
+    "unknownOffer": {
+      "reason": "invalid_or_conflicting_ht1_handoff_identity",
+      "status": "rejected"
+    },
+    "wrongGeneration": {
+      "reason": "incomplete_ht1_handoff_identity",
+      "status": "inconclusive"
+    }
+  },
+  "fullCensusFixture": [
+    {
+      "case": "complete",
+      "joined": 101115,
+      "offers": 101115,
+      "status": "accepted"
+    },
+    {
+      "case": "missingFinalDecode",
+      "joined": 101114,
+      "offers": 101115,
+      "status": "inconclusive"
+    }
+  ],
+  "fullLocalHitLinked": true,
+  "httpRequestsAndResponsesUnchanged": true,
+  "kind": "kimi-ht1-handoff-identity-qualification",
+  "leanInput": {
+    "kind": "kimi-ht1-handoff-identity",
+    "observations": [
+      {
+        "handoff": "38ae7e226d141e53771eb5d4cbcb729d0a737711085896789b548d97e209a6ab",
+        "identity": "10c14923c71c5e98db51b578742e8b82c579546152fddc5352dc69aa81f5b5db",
+        "role": "router",
+        "scope": "ht1-handoff-cpu-fixture"
+      },
+      {
+        "handoff": "281b03eafd58aa49a547d52b2b11db618eaa837910b12715bb62cd1dea4e7e5b",
+        "identity": "5c70224b71fd1b4ef95fa3c33a64dac0f2fc4e9290de73f9ddbfcef5fbc0a854",
+        "role": "router",
+        "scope": "ht1-handoff-cpu-fixture"
+      },
+      {
+        "handoff": "38ae7e226d141e53771eb5d4cbcb729d0a737711085896789b548d97e209a6ab",
+        "identity": "9db382f5ec93e85c66141eb4f6698560b41fc9d6cdc5f09f07f7a2a320336a66",
+        "role": "prefill",
+        "scope": "ht1-handoff-cpu-fixture"
+      },
+      {
+        "handoff": "38ae7e226d141e53771eb5d4cbcb729d0a737711085896789b548d97e209a6ab",
+        "identity": "07211189c217efb8b6bb373a0d3dfd3726e6b8031ef205722e5da189bbae5f69",
+        "role": "decode",
+        "scope": "ht1-handoff-cpu-fixture"
+      },
+      {
+        "handoff": "281b03eafd58aa49a547d52b2b11db618eaa837910b12715bb62cd1dea4e7e5b",
+        "identity": "1b577df7a21194669bd72b19596c7db082b2176838f2a1f567f97e4eda894edf",
+        "role": "prefill",
+        "scope": "ht1-handoff-cpu-fixture"
+      },
+      {
+        "handoff": "281b03eafd58aa49a547d52b2b11db618eaa837910b12715bb62cd1dea4e7e5b",
+        "identity": "fa34b1c7f746b8a14ca2d611f6e93cc5de42962daca3cec328509859cbf704b1",
+        "role": "decode",
+        "scope": "ht1-handoff-cpu-fixture"
+      }
+    ],
+    "offers": [
+      "10c14923c71c5e98db51b578742e8b82c579546152fddc5352dc69aa81f5b5db",
+      "5c70224b71fd1b4ef95fa3c33a64dac0f2fc4e9290de73f9ddbfcef5fbc0a854"
+    ],
+    "schemaVersion": 1,
+    "scope": "ht1-handoff-cpu-fixture"
+  },
+  "leanVerdict": {
+    "details": {
+      "decode": 2,
+      "joinedCount": 2,
+      "joins": [
+        {
+          "decodeAttempt": "07211189c217efb8b6bb373a0d3dfd3726e6b8031ef205722e5da189bbae5f69",
+          "handoff": "38ae7e226d141e53771eb5d4cbcb729d0a737711085896789b548d97e209a6ab",
+          "offerId": "10c14923c71c5e98db51b578742e8b82c579546152fddc5352dc69aa81f5b5db",
+          "prefillAttempt": "9db382f5ec93e85c66141eb4f6698560b41fc9d6cdc5f09f07f7a2a320336a66"
+        },
+        {
+          "decodeAttempt": "fa34b1c7f746b8a14ca2d611f6e93cc5de42962daca3cec328509859cbf704b1",
+          "handoff": "281b03eafd58aa49a547d52b2b11db618eaa837910b12715bb62cd1dea4e7e5b",
+          "offerId": "5c70224b71fd1b4ef95fa3c33a64dac0f2fc4e9290de73f9ddbfcef5fbc0a854",
+          "prefillAttempt": "1b577df7a21194669bd72b19596c7db082b2176838f2a1f567f97e4eda894edf"
+        }
+      ],
+      "offered": 2,
+      "prefill": 2,
+      "router": 2
+    },
+    "reason": "original_ht1_handoff_identity_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "manifest": {
+    "engineRevision": "1bf96013d1142f6296784af854d810bd27d6972b",
+    "observerSha256": {
+      "engine/vllm/distributed/kv_transfer/kv_connector/v1/nixl/pull_scheduler.py": "82676188abb5fa80faf9b7a8cec3080be655a1cc39257c907af450e321a8af5f",
+      "engine/vllm/v1/dyno_lean_ht1_handoff_trace.py": "099994edd076f8bbdbb32591303c6aac0b933177b62b79c3b03d3fd39f3b8047",
+      "router/kimi_ht1_handoff_trace.py": "099994edd076f8bbdbb32591303c6aac0b933177b62b79c3b03d3fd39f3b8047",
+      "router/pd_router.py": "9ee479887a6bb27e8034b56e304dedf57b5be6d1f3008a008993944bff758e47"
+    },
+    "solisRevision": "5f368e82a9600bfa29a691a27179e85ac1896902",
+    "stockSha256": {
+      "campaign/cluster/bin/e2e/pd_router.py": "1401135ee3c71218bdd109f112e708b90db7782c386fc6fb66a485a8fd0e695c",
+      "vllm/distributed/kv_transfer/kv_connector/v1/nixl/pull_scheduler.py": "c976a71ddc8ba1d423622d2e32e954f0dd91154920e12f27d48d7c86f32c3ceb"
+    }
+  },
+  "measurementScope": "Local original SOLIS HTTP router and exact NIXL producer and recipient methods with scripted blocks",
+  "nextGate": "Run a bounded stock SOLIS diagnostic with the native lookup and handoff observers and one independently journaled AgentX workload. Verify the loaded image and full offer coverage, then join the exact native prefill attempt to its available scheduler budgets and actual GPU issue, and the decode attempt to the client first token. Compare traced and untraced stock before testing any behavior change.",
+  "schemaVersion": 1,
+  "sourceSha256": "ee78905c47937feb94d07838fc53a244e0d170b001379f23b5af6f17c49c11cd",
+  "stockRequestIdForwardingPreserved": true
+}

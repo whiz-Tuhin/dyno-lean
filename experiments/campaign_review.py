@@ -81,7 +81,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-ht1-lookup-service-qualification", "kimi-k31-gb300-decode-wait-audit",
+    "modelling": ("kimi-ht1-handoff-identity-qualification", "kimi-ht1-lookup-service-qualification",
+                  "kimi-k31-gb300-decode-wait-audit",
                   "kimi-agentx-lookup-service-qualification",
                   "kimi-mooncake-pressure-observer-qualification",
                   "kimi-mooncake-store-pressure", "glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling",
@@ -322,6 +323,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
         "kimi-agentx-lookup-service-qualification.json", "kimi-ht1-lookup-service-qualification.json",
+        "kimi-ht1-handoff-identity-qualification.json",
         "kimi-mooncake-pressure-observer-qualification.json",
         "kimi-mooncake-store-pressure.json",
         "gb300-sglang-qwen8b-compact-reference-stage.json",
@@ -819,6 +821,11 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kimi-ht1-lookup-service-qualification":
         summary.update({key: record[key] for key in ("engineRevision", "measurementScope", "matchedNativeOutcomes",
                                                      "negativeControls", "lookupCapacityCeiling", "nextGate")})
+    if record.get("kind") == "kimi-ht1-handoff-identity-qualification":
+        summary.update({key: record[key] for key in ("measurementScope", "httpRequestsAndResponsesUnchanged",
+                                                     "stockRequestIdForwardingPreserved", "fullLocalHitLinked", "controls",
+                                                     "fullCensusFixture", "nextGate")})
+        summary["joinedNativeAttempts"] = record["leanVerdict"]["details"]["joinedCount"]
     if record.get("kind") == "gb300-sglang-qwen8b-compact-holdout-reference-stage":
         summary.update({key: record[key] for key in ("measurementScope", "referenceOffers", "holdoutOffers",
                                                      "kvTokensPerWorker", "checks", "nextGate")})

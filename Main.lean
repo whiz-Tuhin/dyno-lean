@@ -95,7 +95,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-agentx-primer-budget <receipt.json>" ++
   " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-cold-prefill-spill <receipt.json>" ++
-  " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
+  " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-kimi-ht1-handoff-identity <receipt.json>" ++
+  " | dyno-lean check-decode-peer-registration <receipt.json>" ++
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
   " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>" ++
@@ -314,6 +315,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-cold-prefill-replay", path] => return (← readArtifact path).map checkColdPrefillReplay
   | ["check-cold-prefill-spill", path] => return (← readArtifact path).map checkColdPrefillSpill
   | ["check-prefill-reuse-shadow", path] => return (← readArtifact path).map checkPrefillReuseShadow
+  | ["check-kimi-ht1-handoff-identity", path] => return (← readArtifact path).map checkKimiHt1HandoffIdentity
   | ["check-decode-graph", path] => return (← readArtifact path).map checkDecodeGraphArtifacts
   | ["check-decode-graph-bound", path] => return (← readArtifact path).map checkDecodeGraphBoundArtifacts
   | ["check-decode-length-batches", path] => return (← readArtifact path).map checkDecodeLengthBatchArtifacts

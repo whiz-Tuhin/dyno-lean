@@ -759,6 +759,52 @@ def checkPrefillReuseShadow (input : Json) : Verdict :=
       else
         ⟨.inconclusive, "prefill_reuse_shadow_no_joined_router_and_native_stats", summary, none⟩
 
+private structure Ht1HandoffObservation where
+  scope : String
+  role : String
+  handoff : String
+  identity : String
+  deriving FromJson
+
+def checkKimiHt1HandoffIdentity (input : Json) : Verdict :=
+  let decoded : Except String (String × List String × List Ht1HandoffObservation) := do
+    header input "kimi-ht1-handoff-identity"
+    return (← nonemptyField input "scope", ← field input "offers", ← rows input "observations" fromJson?)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (scope, offers, observations) =>
+    let scheduled := Std.HashSet.ofList offers
+    let wellFormed := fun (o : Ht1HandoffObservation) =>
+      o.scope == scope && (["router", "prefill", "decode"].contains o.role) &&
+        RouteCalibration.isDigest o.handoff && RouteCalibration.isDigest o.identity
+    let router := observations.filter (·.role == "router")
+    let prefill := observations.filter (·.role == "prefill")
+    let decode := observations.filter (·.role == "decode")
+    let unique := fun (samples : List Ht1HandoffObservation) =>
+      (Std.HashSet.ofList (samples.map (·.handoff))).size == samples.length &&
+      (Std.HashSet.ofList (samples.map (·.identity))).size == samples.length
+    if offers.isEmpty || scheduled.size != offers.length || !offers.all RouteCalibration.isDigest ||
+        !observations.all wellFormed || ![router, prefill, decode].all unique ||
+        !router.all (fun o => scheduled.contains o.identity) then
+      ⟨.rejected, "invalid_or_conflicting_ht1_handoff_identity", [], none⟩
+    else
+      let index := fun (items : List Ht1HandoffObservation) =>
+        Std.HashMap.ofList (items.map fun o => (o.handoff, o.identity))
+      let pf := index prefill
+      let dc := index decode
+      let joined := router.filterMap fun o => do
+        let pfId ← pf[o.handoff]?
+        let dcId ← dc[o.handoff]?
+        return Json.mkObj [("offerId", toJson o.identity), ("handoff", toJson o.handoff),
+          ("prefillAttempt", toJson pfId), ("decodeAttempt", toJson dcId)]
+      let details := [("offered", toJson offers.length), ("router", toJson router.length),
+        ("prefill", toJson prefill.length), ("decode", toJson decode.length), ("joinedCount", toJson joined.length),
+        ("joins", toJson joined)]
+      if [offers.length, router.length, prefill.length, decode.length].all (· == joined.length) then
+        ⟨.accepted, "original_ht1_handoff_identity_checked", details, none⟩
+      else
+        ⟨.inconclusive, "incomplete_ht1_handoff_identity", details, none⟩
+
 private def checkHardAffinitySmoke (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.HardAffinityReceipt := do
     let sessionRoutes ← rows input "sessionRoutes" fun pair => do
