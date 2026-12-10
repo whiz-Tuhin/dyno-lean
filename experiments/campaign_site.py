@@ -1665,7 +1665,9 @@ def snapshot(state: Path) -> dict:
             joined = sum(block["leanVerdict"]["details"].get("joinedOffers", 0) for block in result["blocks"])
             total = sum(block["offeredRequests"] for block in result["blocks"])
             label = f"{result['status']} · Lean joined {joined}/{total} first-token paths"
-            if result["status"] == "checked":
+            if not result["exactCompletionParity"]:
+                label += " · completion parity failed"
+            if joined == total and all(block["httpLoadConfirmed"] for block in result["blocks"]):
                 for mode in ("serial", "burst"):
                     p90s = [b["leanVerdict"]["details"]["decodeReceiveToImportP90Ns"] / 1e6
                              for b in result["blocks"] if b["mode"] == mode]

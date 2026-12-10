@@ -1,0 +1,201 @@
+{
+  "kind": "glm-rubin-handoff-load",
+  "slurmJobId": "279192",
+  "exactCompletionParity": false,
+  "status": "inconclusive",
+  "blocks": [
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 247224831,
+        "p90Ns": 257289993,
+        "p99Ns": 257289993
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 74338705,
+          "decodeReceiveToImportP90Ns": 72970809,
+          "engineResultToRpcYieldP90Ns": 207670,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 907058
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 602234663,
+        "p90Ns": 4313930553,
+        "p99Ns": 4313930553
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 131008628,
+          "decodeReceiveToImportP90Ns": 3874439441,
+          "engineResultToRpcYieldP90Ns": 249216,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 872937
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 497047757,
+        "p90Ns": 497319669,
+        "p99Ns": 497319669
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72262737,
+          "decodeReceiveToImportP90Ns": 215655874,
+          "engineResultToRpcYieldP90Ns": 245651,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 4193808
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 243084680,
+        "p90Ns": 245459649,
+        "p99Ns": 245459649
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 69544668,
+          "decodeReceiveToImportP90Ns": 72486277,
+          "engineResultToRpcYieldP90Ns": 271466,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 843381
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 477216632,
+        "p90Ns": 478363553,
+        "p99Ns": 478363553
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 71504376,
+          "decodeReceiveToImportP90Ns": 211466373,
+          "engineResultToRpcYieldP90Ns": 214207,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 669471
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 244602591,
+        "p90Ns": 249438744,
+        "p99Ns": 249438744
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72245201,
+          "decodeReceiveToImportP90Ns": 74901234,
+          "engineResultToRpcYieldP90Ns": 243790,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 701046
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 243269301,
+        "p90Ns": 244076247,
+        "p99Ns": 244076247
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 71013308,
+          "decodeReceiveToImportP90Ns": 71650213,
+          "engineResultToRpcYieldP90Ns": 219419,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 782093
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 485881336,
+        "p90Ns": 486934645,
+        "p99Ns": 486934645
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 74201892,
+          "decodeReceiveToImportP90Ns": 215843578,
+          "engineResultToRpcYieldP90Ns": 231346,
+          "joinedOffers": 4,
+          "prefillResultToHandoffP90Ns": 683536
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ],
+  "scope": "GLM-5.3 first-token timing by client concurrency on one four-GPU Rubin tray",
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "6727df15989f452cfb97b6796a056328ccb2b2d5eea323c42c8732336abd6897",
+  "slurmState": "COMPLETED",
+  "slurmExitCode": "0:0",
+  "account": "coreai_mlperf_inference",
+  "partition": "backfill",
+  "node": "rhea0270",
+  "elapsed": "00:06:17"
+}
