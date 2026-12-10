@@ -21,6 +21,7 @@ from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import NS, PHASE_LOG, seconds_ns
+from .pin_glm_rubin_dataset import WORKLOAD
 from .stage_glm_prefill_trace import FIRST_TOKEN_ENV, REVISION, TRANSFER_ENV, stage
 
 
@@ -246,6 +247,9 @@ def prepare(args):
         if capture_first_token or capture_output_parity:
             observer = parent / "glm_agentx_first_content_capture.py"
             (phase_bootstrap / observer.name).write_bytes(observer.read_bytes())
+        if capture_output_parity:
+            workload_pin = parent / "pin_glm_rubin_dataset.py"
+            (phase_bootstrap / workload_pin.name).write_bytes(workload_pin.read_bytes())
         (phase_bootstrap / "sitecustomize.py").write_text(f"""import os
 
 http = os.environ.get({SENDS_ENV!r})
@@ -268,6 +272,8 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
         from pathlib import Path
         from glm_agentx_send_capture import append_journals
         from glm_agentx_first_content_capture import OUTPUT_KIND, install_output_parity
+        from pin_glm_rubin_dataset import install_native
+        install_native()
         directory = Path(output_parity)
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         emit, _ = append_journals(os.environ['SLURM_JOB_ID'], directory, kind=OUTPUT_KIND)
@@ -291,7 +297,7 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
               "nativeTransferObservations": mover is not None,
               **({"peerPairEligibilityObservations": True} if mover is not None else {}),
               **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
-              **({"outputParityJournal": OUTPUT_DIRECTORY} if capture_output_parity else {}),
+              **({"outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD} if capture_output_parity else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
                  if capture_first_token else {}),

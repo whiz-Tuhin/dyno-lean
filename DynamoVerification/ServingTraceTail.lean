@@ -425,11 +425,12 @@ structure PrefillObserverArm where
   ttftP90Ns : Nat
   itlP90Ns : Nat
   turnOutputsSha256 : Option String := none
+  workloadSourceSha256 : Option String := none
   deriving FromJson
 
 def PrefillObserverArm.valid (arm : PrefillObserverArm) : Bool :=
   !arm.jobId.isEmpty && arm.turnBodyMultisetSha256.length == 64 && arm.stackSha256.length == 64 &&
-    arm.turnOutputsSha256.all (·.length == 64) &&
+    arm.turnOutputsSha256.all (·.length == 64) && arm.workloadSourceSha256.all (·.length == 64) &&
     0 < arm.begunNs && arm.begunNs < arm.finishedNs && 0 < arm.offers && 0 < arm.ttftP90Ns && 0 < arm.itlP90Ns
 
 def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : Option PrefillObserverArm := none) :
@@ -439,6 +440,8 @@ def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : 
     arm.turnBodyMultisetSha256 == before.turnBodyMultisetSha256 && arm.offers == before.offers
   let outputsMatch := before.turnOutputsSha256.isSome &&
     arms.all (·.turnOutputsSha256 == before.turnOutputsSha256)
+  let workloadSourceMatches := before.workloadSourceSha256.isSome &&
+    arms.all (·.workloadSourceSha256 == before.workloadSourceSha256)
   let compare (diagnostic : PrefillObserverArm) (field : String) :=
     let metrics := [("TTFT", before.ttftP90Ns, diagnostic.ttftP90Ns, after.ttftP90Ns),
       ("ITL", before.itlP90Ns, diagnostic.itlP90Ns, after.itlP90Ns)]
@@ -451,7 +454,8 @@ def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : 
   let (outsideHost, hostMetrics) := compare observed "hostTraceP90Ns"
   let (outsideGpu, gpuMetrics) := (gpu.map (compare · "gpuProfileP90Ns")).getD ([], Json.null)
   let classification :=
-    if !matched then "workload_changed"
+    if gpu.isSome && !workloadSourceMatches then "workload_source_changed_or_missing"
+    else if !matched then "workload_changed"
     else if gpu.isSome && !outputsMatch then "outputs_changed_or_missing"
     else if outsideHost.isEmpty && outsideGpu.isEmpty then "within_stock_repeat_range"
     else "outside_stock_repeat_range"
@@ -459,7 +463,8 @@ def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : 
    [("workloadBodiesMatched", toJson matched), ("metrics", hostMetrics),
     ("metricsOutsideStockRange", toJson (if matched then outsideHost else [])),
     ("classification", toJson classification)] ++
-   (if gpu.isSome then [("exactOutputsMatched", toJson outputsMatch), ("gpuProfileMetrics", gpuMetrics),
+   (if gpu.isSome then [("workloadSourceMatched", toJson workloadSourceMatches),
+     ("exactOutputsMatched", toJson outputsMatch), ("gpuProfileMetrics", gpuMetrics),
      ("gpuProfileMetricsOutsideStockRange", toJson (if matched then outsideGpu else []))] else []))
 
 def StageAdvanceOffer.valid (offer : StageAdvanceOffer) : Bool :=

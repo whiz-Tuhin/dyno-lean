@@ -1694,6 +1694,14 @@ def snapshot(state: Path) -> dict:
                                                f"{len(cases) - 1} mismatched or perturbed cases withheld"),
                                     "state": "CHECKED", "collection": "Pinned AgentX parser and synthetic four-arm reports",
                                     **recorded_receipt(observer_receipt)})
+    if corpus := observer_record.get("corpusPinQualification"):
+        if (corpus["nativeLoader"]["changedBytesRejected"] and corpus["fourArmFixture"]["workloadSourceMatched"]
+                and corpus["fourArmFixture"]["missingLeanSource"] == "workload_source_changed_or_missing"):
+            hardware_checks.append({"title": "GLM c640 AgentX corpus pin",
+                                    "status": ("All four arms require the same verified dataset digest and a native marker from each job · "
+                                               "changed bytes and foreign markers withheld"),
+                                    "state": "CHECKED", "collection": "Pinned client and synthetic four-arm rehearsal · live capture pending",
+                                    **recorded_receipt(observer_receipt)})
     journal_receipt = "glm-agentx-journal-write-qualification.json"
     journal = read(campaign_dashboard.RESULTS / journal_receipt)
     if journal.get("journalBytesIdentical") and journal.get("nativeLoopback", {}).get("clientAndPeerDigestsMatched"):

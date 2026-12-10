@@ -6,12 +6,13 @@ import unittest
 from zipfile import ZipFile
 
 from dynosim.capture import json_bytes, sha256
-from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW
+from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW, check
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_c640_prefill_attribution import match_profile_observer
-from experiments.check_glm_prefill_observer_envelope import PHASES, PROFILE_PHASES, qualify
+from experiments.check_glm_prefill_observer_envelope import CLIENT_LOG, COMMAND, PHASES, PROFILE_PHASES, qualify
 from experiments.glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND, CompletionDigest
 from experiments.glm_agentx_send_capture import JOURNAL_DIR, KIND, PHASE_KIND, SENDS_DIR
+from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD
 from experiments.prepare_glm_c640_capture import BASELINE_SHA
 from experiments.prepare_glm_c640_overlap import REFERENCE_STACK
 
@@ -30,7 +31,7 @@ def fixture(root, packet=None, *, output_parity=False):
             files[name] = sha256(source)
         (packet / "packet.json").write_bytes(json_bytes({"kind": "glm-c640-capture-packet",
             "archivedConfigSha256": BASELINE_SHA, "fullPrefillHostCapture": {"stride": 1}, "httpSendJournal": SENDS_DIR,
-            **({"outputParityJournal": OUTPUT_DIRECTORY} if output_parity else {}),
+            **({"outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD} if output_parity else {}),
             "fileSha256": files, "identity": {"model": {"repo": model}, "container": {"image": image}},
             "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}))
     else:
@@ -39,7 +40,8 @@ def fixture(root, packet=None, *, output_parity=False):
         output_parity = json.loads((packet / "packet.json").read_bytes()).get("outputParityJournal") == OUTPUT_DIRECTORY
     phases = PROFILE_PHASES if output_parity else PHASES
 
-    def arm(phase, ttft, *, changed_body=False, nodes="fixture-nodes", changed_token=False, changed_stop=False):
+    def arm(phase, ttft, *, changed_body=False, nodes="fixture-nodes", changed_token=False, changed_stop=False,
+            workload_marker=None, omit_workload_marker=False):
         index = phases.index(phase)
         directory = root / phase
         journals = directory / JOURNAL_DIR
@@ -51,7 +53,8 @@ def fixture(root, packet=None, *, output_parity=False):
                   "image": image, "model": model, "nodes": nodes, "cluster": "gb300-nv", "recipe_fingerprint": phase,
                   "slurm_started_at": datetime.fromtimestamp(start, timezone.utc).isoformat(),
                   "slurm_ended_at": datetime.fromtimestamp(start + 15, timezone.utc).isoformat()}
-        benchmark = {"conc": 640, "num_gpus": 48, "recipe_fingerprint": phase, "dataset": "fixture",
+        dataset = {"hf_dataset_name": WORKLOAD["dataset"], "hf_split": "train"} if output_parity else "fixture"
+        benchmark = {"conc": 640, "num_gpus": 48, "recipe_fingerprint": phase, "dataset": dataset,
                      "request_accounting": {"records_warmup_dropped": 1, "records_profiled": 2, "records_total": 3,
                                             "records_error_dropped": 0}}
         for name, value in (("job", native), ("benchmark", benchmark)):
@@ -92,6 +95,9 @@ def fixture(root, packet=None, *, output_parity=False):
             archive.writestr(PROFILE, "\n".join(json.dumps(row) for row in rows))
             archive.writestr(PROFILE_WINDOW, json_bytes({"benchmark_start_time_unix": start + 3,
                 "benchmark_end_time_unix": start + 10, "completed": 2, "max_concurrency": 640}))
+            if output_parity and not omit_workload_marker:
+                observed = {"slurmJobId": job, **WORKLOAD, **(workload_marker or {})}
+                archive.writestr(CLIENT_LOG, "client ready\n" + MARKER + json.dumps(observed) + "\n")
 
     arm("stock-before", 500)
     arm("stock-after", 510)
@@ -128,6 +134,7 @@ class PrefillObserverEnvelopeTest(unittest.TestCase):
             verdict = receipt["leanVerdict"]
             self.assertEqual(verdict["status"], "accepted")
             self.assertTrue(verdict["details"]["exactOutputsMatched"])
+            self.assertTrue(verdict["details"]["workloadSourceMatched"])
             profile = receipt["arms"][2]
             self.assertEqual(match_profile_observer(receipt, profile["jobId"], profile["inputSha256"],
                                                     profile["sendReceiptSha256"])["status"], "accepted")
@@ -150,6 +157,25 @@ class PrefillObserverEnvelopeTest(unittest.TestCase):
             (root / "gpu-profile" / OUTPUT_JOURNAL / "outputs.jsonl").unlink()
             self.assertEqual(qualify(packet, root)["leanVerdict"]["details"]["classification"],
                              "outputs_changed_or_missing")
+
+    def test_four_arm_verdict_requires_native_workload_pin_from_each_job(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, arm = fixture(root, output_parity=True)
+            arm("host-trace", 505)
+            arm("gpu-profile", 506)
+            receipt = qualify(packet, root)
+            receipt["arms"][2].pop("workloadSourceSha256")
+            verdict = check(LEAN, receipt, ("inconclusive",), command=COMMAND)
+            self.assertEqual(verdict["details"]["classification"], "workload_source_changed_or_missing")
+            for marker in ({"traceSha256": "a" * 64}, {"slurmJobId": "500"}):
+                with self.subTest(marker=marker):
+                    arm("gpu-profile", 506, workload_marker=marker)
+                    with self.assertRaisesRegex(ValueError, "different AgentX workload or job"):
+                        qualify(packet, root)
+            arm("gpu-profile", 506, omit_workload_marker=True)
+            with self.assertRaisesRegex(ValueError, "missing its pinned dataset or native AgentX client log"):
+                qualify(packet, root)
 
     def test_output_fingerprint_is_chunk_independent_and_requires_terminal_reason(self):
         def frame(ids=None, finish=None):

@@ -22,6 +22,7 @@ from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import seconds_ns
+from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import (
     ARM_TIME_LIMIT,
     CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair,
@@ -160,8 +161,10 @@ def qualify(packet, baseline_path, *, source=None):
         raise ValueError("the recorded HTTP journal directory differs from the capture recipe")
     if capture_output_parity and (
             manifest["outputParityJournal"] != OUTPUT_DIRECTORY or not capture_sends or not phase_relative
-            or full_prefill is None or f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py" not in manifest["fileSha256"]):
-        raise ValueError("the full prefill comparison is missing its sealed output parity recorder")
+            or full_prefill is None or manifest.get("workload") != WORKLOAD or not {
+                f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py", f"{CLIENT_BOOTSTRAP}/pin_glm_rubin_dataset.py",
+            } <= manifest["fileSha256"].keys()):
+        raise ValueError("the full prefill comparison requires its sealed output recorder and workload pin")
     if capture_first_content and (not capture_first_token or manifest["firstContentJournal"] != FIRST_CONTENT_DIR or
                                   f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py" not in manifest["fileSha256"]):
         raise ValueError("the first-content journal requires its sealed observer and the host first-token trace")
@@ -211,7 +214,7 @@ def qualify(packet, baseline_path, *, source=None):
             "matchedServingAndWorkload": True, "acceptedDraftSettingDriftRejected": True,
             **({"phaseOffsetNs": seconds_ns(delay)} if phase_relative else {}),
             **({"httpCaptureArms": list(PHASES)} if capture_sends else {}),
-            **({"outputParityArms": list(PHASES)} if capture_output_parity else {}),
+            **({"outputParityArms": list(PHASES), "workload": WORKLOAD} if capture_output_parity else {}),
             **({"firstTokenChainCapture": chain} if chain is not None else {}),
             **({"fullPrefillHostCapture": check_prefill_host_recorder(packet, configs)} if full_prefill is not None else {}),
             "profileDurationSecs": duration, "loader": loader_fixture(template, first_token=capture_first_token),

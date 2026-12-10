@@ -1,4 +1,4 @@
-"""Bind the native AgentX loader to the sealed Rhea workload revision."""
+"""Bind the native AgentX loader to the sealed Weka workload revision."""
 
 from hashlib import file_digest
 import json
@@ -47,13 +47,17 @@ def install_native():
 
 
 def verify_log(path, job, expected):
-    matches = 0
     with path.open(errors="replace") as stream:
-        for line in stream:
-            if MARKER in line:
-                row = json.JSONDecoder().raw_decode(line.split(MARKER, 1)[1])[0]
-                if row != {"slurmJobId": job, **expected}:
-                    raise ValueError("the benchmark client logged a different AgentX workload")
-                matches += 1
+        verify_markers(stream, job, expected)
+
+
+def verify_markers(stream, job, expected):
+    matches = 0
+    for line in stream:
+        if MARKER in line:
+            row = json.JSONDecoder().raw_decode(line.split(MARKER, 1)[1])[0]
+            if row != {"slurmJobId": job, **expected}:
+                raise ValueError("the benchmark client logged a different AgentX workload or job")
+            matches += 1
     if not matches:
         raise ValueError("the benchmark client did not verify its AgentX workload")

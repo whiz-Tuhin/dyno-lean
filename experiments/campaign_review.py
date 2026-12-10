@@ -634,6 +634,8 @@ def receipt_summary(path: Path) -> dict:
                                     for name, verdict in strict["cases"].items()},
                 "profileIdentityBound": strict["stockEvidenceCannotQualifyProfile"]["status"] == "inconclusive",
             }
+        if corpus := record.get("corpusPinQualification"):
+            summary["corpusPinQualification"] = corpus
     if record.get("kind") == "kimi-k31-gb300-cold-prefill-replay" and (budgets := record.get("warmWaitBudgetScreen")):
         summary["warmWaitBudgetScreen"] = budgets
     if record.get("kind") == "kimi-cold-prefill-idle-spill-replay":

@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import datetime
+from io import TextIOWrapper
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,7 @@ from .check_glm_pair_witness import LEAN
 from .glm_agentx_send_capture import JOURNAL_DIR, SENDS_DIR
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND
 from .glm_fixed_offers import audit_observed_sends
+from .pin_glm_rubin_dataset import WORKLOAD, verify_markers
 from .prepare_glm_c640_capture import BASELINE_SHA
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 
@@ -21,6 +23,7 @@ from .prepare_glm_c640_overlap import REFERENCE_STACK
 PHASES = ("stock-before", "host-trace", "stock-after")
 PROFILE_PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
 COMMAND = "check-prefill-observer-envelope"
+CLIENT_LOG = "conc_640/benchmark.log"
 
 
 def read_completion_digests(directory, job):
@@ -63,8 +66,16 @@ def observed_arm(directory, phase, packet):
     allocated, released = (nanos(datetime.fromisoformat(native[key]).timestamp(), "s")
                            for key in ("slurm_started_at", "slurm_ended_at"))
     client = directory / "client.zip"
+    workload = packet.get("workload")
     with ZipFile(client) as archive:
         window = json.loads(archive.read(PROFILE_WINDOW))
+        if workload is not None:
+            dataset = benchmark["dataset"]
+            if (not isinstance(dataset, dict) or dataset.get("hf_dataset_name") != workload["dataset"]
+                    or dataset.get("hf_split") != "train" or CLIENT_LOG not in archive.namelist()):
+                raise ValueError(f"{phase} is missing its pinned dataset or native AgentX client log")
+            with TextIOWrapper(archive.open(CLIENT_LOG), encoding="utf-8", errors="replace") as log:
+                verify_markers(log, job, workload)
     begun = nanos(window["benchmark_start_time_unix"], "s")
     finished = nanos(window["benchmark_end_time_unix"], "s")
     if not allocated <= begun < finished <= released or window["max_concurrency"] != allocation["concurrency"]:
@@ -85,6 +96,7 @@ def observed_arm(directory, phase, packet):
             "ttftP90Ns": ttft, "itlP90Ns": itl, "stackSha256": sha256(json_bytes(stack)),
             "turnBodyMultisetSha256": sends["turnBodyMultisetSha256"], "sendReceiptSha256": sends["sendReceiptSha256"],
             "turnOutputsSha256": sends.get("turnOutputsSha256"),
+            **({"workloadSourceSha256": workload["traceSha256"]} if workload is not None else {}),
             "inputSha256": {"job": file_sha256(directory / "job.json"),
                             "benchmark": file_sha256(directory / "benchmark.json"), "client": file_sha256(client)}}
 
@@ -98,6 +110,8 @@ def qualify(packet_dir, runs, lean=LEAN):
     output_parity = packet.get("outputParityJournal")
     if output_parity not in (None, OUTPUT_DIRECTORY):
         raise ValueError("unexpected exact output parity journal")
+    if output_parity is not None and packet.get("workload") != WORKLOAD:
+        raise ValueError("the four-arm prefill capture must pin the native AgentX workload")
     phases = PROFILE_PHASES if output_parity is not None else PHASES
     for phase in phases:
         name = f"{phase}.yaml"
@@ -107,7 +121,7 @@ def qualify(packet_dir, runs, lean=LEAN):
     payload = {"schemaVersion": 1, "kind": "prefill-observer-envelope", "arms": arms}
     verdict = check(lean, payload, ("accepted", "rejected", "inconclusive"), command=COMMAND)
     return {**payload, "packetSha256": sha256(raw), "leanVerdict": verdict,
-            "scope": ("Closed-loop comparison using observed stock repeats, request bodies, exact outputs and native p90 metrics"
+            "scope": ("Closed-loop comparison of a pinned AgentX corpus, observed bodies, exact outputs and stock p90 metrics"
                       if output_parity is not None else
                       "Closed-loop comparison using observed stock repeats, request body multisets, and native p90 metrics")}
 
