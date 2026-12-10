@@ -115,7 +115,7 @@ def start_collector(stack, stage, output, env, port):
             "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{port}", "OTEL_BSP_SCHEDULE_DELAY": "250"}
 
 
-def run(stage, output, *, capture_traces=False, sidecar_binary=None):
+def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
@@ -161,8 +161,11 @@ def run(stage, output, *, capture_traces=False, sidecar_binary=None):
         wait_worker_registration(discovery, children)
         if wait_for_model(ports["frontend"], tuple(children), timeout=25) != MODEL_NAME:
             raise ValueError("the Dynamo frontend registered an unexpected model")
-        for arm in ARMS:
-            observations[arm] = capture(ports["frontend"], job, arm, output)
+        if workload is None:
+            for arm in ARMS:
+                observations[arm] = capture(ports["frontend"], job, arm, output)
+        else:
+            observations = workload(ports["frontend"], job, output)
         if capture_traces:
             time.sleep(2)
     record = {"schemaVersion": 1, "kind": "glm-rubin-model-token-smoke", "slurmJobId": job, "arms": observations}

@@ -93,6 +93,7 @@ theorem splitImportToRpc {imported result yielded : Nat}
 def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json) :=
   [("joinedOffers", toJson rows.length),
    ("prefillResultToHandoffP90Ns", toJson (p90 (rows.map fun r => r.prefillHandoffNs - r.prefillResultNs))),
+   ("decodeReceiveToImportP90Ns", toJson (p90 (rows.map fun r => r.decodeImportNs - r.decodeReceiveNs))),
    ("decodeImportToResultP90Ns", toJson (p90 (rows.map fun r => r.engineResultNs - r.decodeImportNs))),
    ("engineResultToRpcYieldP90Ns", toJson (p90 (rows.map fun r => r.rpcYieldNs - r.engineResultNs)))]
 

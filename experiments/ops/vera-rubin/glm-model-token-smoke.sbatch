@@ -5,6 +5,7 @@ umask 077
 stage=${1:?sealed private stage}
 image=${2:?pinned GLM TensorRT-LLM image}
 manifest=${3:?input manifest digest}
+profile=${4:-smoke}
 model=/lustre/share/coreai_dlalgo_ci/artifacts/model/nvidia_glm-5.3-nvfp4/hf/hf-e3b8f9f_orig
 test "$(uname -m)" = aarch64
 test "${SLURM_JOB_NUM_NODES:?}" = 1
@@ -19,7 +20,7 @@ printf '%s\n' "$image" > "$out/image.txt"
 
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \
   --container-mounts="$stage:/input:ro,$model:/model:ro,$out:/output:rw" --container-workdir=/input \
-  bash -se <<'BASH' > "$out/launch.log" 2>&1
+  bash -se -- "$profile" <<'BASH' > "$out/launch.log" 2>&1
 set -euo pipefail
 mkdir /output/site /output/cache
 python3 -B - <<'PY'
@@ -31,6 +32,10 @@ for wheel in sorted(Path('/input/wheels').glob('*.whl')):
 PY
 export XDG_CACHE_HOME=/output/cache
 export PYTHONPATH="/output/site:/input${PYTHONPATH:+:$PYTHONPATH}"
+if [[ $1 == handoff-load ]]; then
+  exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output
+fi
+test "$1" = smoke
 trace_args=()
 if [[ -x /input/otelcol-contrib ]]; then
   trace_args+=(--capture-traces)

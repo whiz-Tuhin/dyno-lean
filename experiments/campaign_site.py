@@ -45,7 +45,8 @@ from .collect_glm_rubin_base import (
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
 from .collect_glm_frontend_arm64 import (
-    MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN, PAIR_TRACKER as GLM_RUBIN_MODEL_PAIR,
+    HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN,
+    PAIR_TRACKER as GLM_RUBIN_MODEL_PAIR,
     TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
 )
 from .collect_glm_openengine_arm64 import TRACKER as GLM_OPENENGINE_ARM64, collect as collect_glm_openengine_arm64
@@ -1653,6 +1654,25 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**pair, "title": "Rhea GLM OpenEngine sidecar comparison", "cluster": "rhea",
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_MODEL_PAIR}-{job_id}.json")})
+    if handoff := cluster_job(state, f"{GLM_RUBIN_HANDOFF_LOAD}.json"):
+        job_id = handoff["jobId"]
+        tracker = read(state / f"{GLM_RUBIN_HANDOFF_LOAD}.json")
+        path = state / GLM_RUBIN_HANDOFF_LOAD / job_id / "result.json"
+        label = f"Slurm {job_id} {handoff['state'].lower()} · serial and four-request bursts on one Rubin tray"
+        if (tracker["collection"] == "checked" and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
+            result = read(path)
+            joined = sum(block["leanVerdict"]["details"].get("joinedOffers", 0) for block in result["blocks"])
+            total = sum(block["offeredRequests"] for block in result["blocks"])
+            label = f"{result['status']} · Lean joined {joined}/{total} first-token paths"
+            if result["status"] == "checked":
+                for mode in ("serial", "burst"):
+                    p90s = [b["leanVerdict"]["details"]["decodeReceiveToImportP90Ns"] / 1e6
+                             for b in result["blocks"] if b["mode"] == mode]
+                    label += f" · {mode} receive-to-import p90 {min(p90s):.2f}–{max(p90s):.2f} ms"
+        hardware_checks.append({**handoff, "title": "Rhea GLM first-token handoff at two loads",
+                                "collection": tracker["collection"], "status": label,
+                                **recorded_receipt(f"{GLM_RUBIN_HANDOFF_LOAD}-{job_id}.json")})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
@@ -3648,6 +3668,9 @@ def main() -> None:
             collectors += (("GLM model-backed token smoke", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_TOKEN)),)
         if (args.state / f"{GLM_RUBIN_MODEL_PAIR}.json").is_file():
             collectors += (("GLM stock and candidate token chain", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_PAIR)),)
+        if (args.state / f"{GLM_RUBIN_HANDOFF_LOAD}.json").is_file():
+            collectors += (("GLM first-token handoff under load",
+                            partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_LOAD)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():
             collectors += (("GLM matched OpenEngine sidecar build", collect_glm_openengine_arm64),)
         if (args.state / f"{COHORT_FIRST_TOKEN}.json").is_file():
