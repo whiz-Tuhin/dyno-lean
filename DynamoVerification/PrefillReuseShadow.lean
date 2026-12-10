@@ -164,6 +164,16 @@ private def StageTiming.singleRemoteWait (timing : StageTiming) : Option TimingS
   | [span] => some span
   | _ => none
 
+structure StoreReference where
+  offerId : String
+  workerIndex : Nat
+  deriving FromJson, BEq, Hashable
+
+structure CausalStoreWitness where
+  lower : StoreReference
+  upper : StoreReference
+  deriving FromJson
+
 structure WorkerStoreLoad where
   index : Nat
   clock : Option String
@@ -171,6 +181,8 @@ structure WorkerStoreLoad where
   startedNs : Nat
   returnedNs : Nat
   keys : Nat
+  reportedNs : Option Nat
+  causalWitness : Option CausalStoreWitness
   deriving FromJson
 
 structure StoreTransfers where
@@ -186,6 +198,10 @@ private def StoreTransfers.valid (capture : StoreTransfers) (timing : StageTimin
   capture.loads.all (fun load =>
     load.index < capture.expectedWorkers && load.clock.all RouteCalibration.isDigest &&
     load.submittedNs ≤ load.startedNs && load.startedNs ≤ load.returnedNs &&
+    load.reportedNs.all (fun reported =>
+      timing.schedulerClock.isSome && timing.singleRemoteWait.any (fun wait =>
+        wait.startNs ≤ reported && reported ≤ wait.endNs &&
+        (load.clock != timing.schedulerClock || load.returnedNs ≤ reported))) &&
     (timing.singleRemoteWait.all fun wait =>
       if timing.schedulerClock.isSome && load.clock == timing.schedulerClock
       then wait.startNs ≤ load.submittedNs && load.returnedNs ≤ wait.endNs
@@ -208,6 +224,13 @@ theorem StoreTransfers.otherClockPreventsDelivery (capture : StoreTransfers) (ti
     · rfl
     · exact False.elim (different (beq_iff_eq.mp (List.all_eq_true.mp h load member)))
   simp [StoreTransfers.localDeliveryNs, unequal]
+
+/-- Message causality and monotone local clocks suffice, regardless of clock offset or rate. -/
+theorem causalReturnBounds (mappedLow mappedReturn mappedHigh coordinatorLow coordinatorHigh : Nat)
+    (precedes : coordinatorLow ≤ mappedLow) (follows : mappedHigh ≤ coordinatorHigh)
+    (localLow : mappedLow ≤ mappedReturn) (localHigh : mappedReturn ≤ mappedHigh) :
+    coordinatorLow ≤ mappedReturn ∧ mappedReturn ≤ coordinatorHigh :=
+  ⟨Nat.le_trans precedes localLow, Nat.le_trans localHigh follows⟩
 
 structure NativeReuse where
   localTokens : Nat
@@ -258,8 +281,58 @@ theorem routerZeroWithoutNativeIsUnconfirmed (row : Row) (missing : row.native =
     row.corroboratedZero = false := by
   simp [Row.corroboratedZero, missing]
 
+private structure StoreAnchor where
+  workerClock : String
+  schedulerClock : String
+  dispatchedNs : Nat
+  submittedNs : Nat
+  returnedNs : Nat
+  reportedNs : Nat
+  deriving BEq
+
+private def Row.anchor (r : Row) (load : WorkerStoreLoad) : Option StoreAnchor := do
+  let workerClock ← load.clock
+  let reported ← load.reportedNs
+  let n ← r.native
+  let t ← n.timing
+  let schedulerClock ← t.schedulerClock
+  let wait ← t.singleRemoteWait
+  return ⟨workerClock, schedulerClock, wait.startNs, load.submittedNs, load.returnedNs, reported⟩
+
+private def storeAnchors (rows : List Row) : Std.HashMap StoreReference StoreAnchor :=
+  rows.foldl (fun byRef row =>
+    let loads := (row.native.bind (·.storeTransfers)).map (·.loads) |>.getD []
+    loads.foldl (fun byRef load =>
+      match row.anchor load with
+      | some anchor => byRef.insert ⟨row.offerId, load.index⟩ anchor
+      | none => byRef) byRef) {}
+
+private def causalBounds (anchors : Std.HashMap StoreReference StoreAnchor) (target : StoreReference)
+    (witness : CausalStoreWitness) : Option (Nat × Nat) := do
+  let goal ← anchors[target]?
+  let low ← anchors[witness.lower]?
+  let high ← anchors[witness.upper]?
+  let agrees := fun anchor : StoreAnchor =>
+    anchor.workerClock == goal.workerClock && anchor.schedulerClock == goal.schedulerClock
+  if !agrees low || !agrees high ||
+      !(witness.lower == target || low.submittedNs < goal.returnedNs) ||
+      !(witness.upper == target || goal.returnedNs < high.returnedNs) then none
+  else
+    let lo := max low.dispatchedNs goal.dispatchedNs
+    let hi := min high.reportedNs goal.reportedNs
+    if lo ≤ hi then some (lo, hi) else none
+
+private def Row.hasValidCausalWitnesses (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) : Bool :=
+  (row.native.bind (·.storeTransfers)).all fun capture =>
+    capture.loads.all fun load => load.causalWitness.all fun witness =>
+      (causalBounds anchors ⟨row.offerId, load.index⟩ witness).isSome
+
 def valid (rows : List Row) : Bool :=
-  !rows.isEmpty && decide ((rows.map (·.offerId)).Nodup) && rows.all Row.valid
+  if rows.isEmpty || (Std.HashSet.ofList (rows.map (·.offerId))).size != rows.length ||
+      !rows.all Row.valid then false
+  else
+    let anchors := storeAnchors rows
+    rows.all (·.hasValidCausalWitnesses anchors)
 
 def Row.hasJoinedTiming (row : Row) : Bool :=
   row.routerSelectedTokens.isSome && row.native.any (·.timing.isSome)
@@ -267,6 +340,40 @@ def Row.hasJoinedTiming (row : Row) : Bool :=
 private def p90 (sample : List Nat) : Json :=
   let sorted := sample.mergeSort
   toJson (sorted[(90 * sorted.length + 99) / 100 - 1]?)
+
+private structure StoreReadiness where
+  schedulerClock : String
+  schedulerNotifiedNs : Nat
+  lastReturnEarliestNs : Nat
+  lastReturnLatestNs : Nat
+
+private def Row.causalReadiness (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) :
+    Option StoreReadiness := do
+  let n ← row.native
+  let t ← n.timing
+  let wait ← t.singleRemoteWait
+  let transfers ← n.storeTransfers
+  let clock ← t.schedulerClock
+  if !transfers.complete || !transfers.loads.any (·.causalWitness.isSome) then none
+  else
+    let bounds ← transfers.loads.mapM fun load =>
+      if load.clock == t.schedulerClock then some (load.returnedNs, load.returnedNs)
+      else load.causalWitness.bind (causalBounds anchors ⟨row.offerId, load.index⟩)
+    let (low, high) := bounds.foldl (fun (lo, hi) (rlo, rhi) => (max lo rlo, max hi rhi)) (0, 0)
+    some ⟨clock, wait.endNs, low, high⟩
+
+private def causalDeliverySummary (rows : List Row) : List (String × Json) :=
+  let anchors := storeAnchors rows
+  let observed := rows.filterMap fun row => (row.causalReadiness anchors).map (row.offerId, ·)
+  if observed.isEmpty then []
+  else [("causalStoreDelivery", Json.mkObj [
+    ("offers", toJson observed.length),
+    ("lowerP90Ns", p90 (observed.map fun (_, b) => b.schedulerNotifiedNs - b.lastReturnLatestNs)),
+    ("upperP90Ns", p90 (observed.map fun (_, b) => b.schedulerNotifiedNs - b.lastReturnEarliestNs)),
+    ("offerBounds", toJson (observed.map fun (offer, b) => Json.mkObj [
+      ("offerId", toJson offer), ("schedulerClock", toJson b.schedulerClock),
+      ("schedulerNotifiedNs", toJson b.schedulerNotifiedNs),
+      ("lastReturnEarliestNs", toJson b.lastReturnEarliestNs), ("lastReturnLatestNs", toJson b.lastReturnLatestNs)]))])]
 
 private def storeTimingSummary (sample : List StageTiming) : List (String × Json) :=
   let inspections := sample.filterMap (fun t => t.storeLookupTiming.map (fun job => (job, t.consideredNs)))
@@ -359,6 +466,6 @@ def summarize (rows : List Row) : List (String × Json) :=
      ("cacheHit", timingSummary (natives.filter (·.total > 0))),
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
-       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])]
+       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++ causalDeliverySummary rows
 
 end DynamoVerification.PrefillReuseShadow

@@ -1,0 +1,369 @@
+{
+  "fixture": {
+    "kind": "prefill-reuse-shadow",
+    "offers": [
+      {
+        "native": {
+          "externalTokens": 16,
+          "localTokens": 0,
+          "storeLookup": null,
+          "storeTransfers": {
+            "expectedWorkers": 2,
+            "loads": [
+              {
+                "clock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "index": 0,
+                "keys": 1,
+                "reportedNs": 100,
+                "returnedNs": 65,
+                "startedNs": 12,
+                "submittedNs": 11
+              },
+              {
+                "causalWitness": {
+                  "lower": {
+                    "offerId": "anchor",
+                    "workerIndex": 1
+                  },
+                  "upper": {
+                    "offerId": "anchor",
+                    "workerIndex": 1
+                  }
+                },
+                "clock": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "index": 1,
+                "keys": 1,
+                "reportedNs": 115,
+                "returnedNs": 1070,
+                "startedNs": 1011,
+                "submittedNs": 1010
+              }
+            ]
+          },
+          "timing": {
+            "consideredNs": 2,
+            "createdNs": 0,
+            "enqueuedNs": 1,
+            "scheduledNs": 150,
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "spans": [
+              {
+                "endNs": 120,
+                "kind": "remotePending",
+                "startNs": 10
+              }
+            ]
+          }
+        },
+        "offerId": "target",
+        "promptTokens": 32,
+        "routerBestTokens": 0,
+        "routerSelectedTokens": 0,
+        "workerReportedTokens": null
+      },
+      {
+        "native": {
+          "externalTokens": 16,
+          "localTokens": 0,
+          "storeLookup": null,
+          "storeTransfers": {
+            "expectedWorkers": 2,
+            "loads": [
+              {
+                "clock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "index": 0,
+                "keys": 1,
+                "reportedNs": 85,
+                "returnedNs": 75,
+                "startedNs": 69,
+                "submittedNs": 68
+              },
+              {
+                "causalWitness": {
+                  "lower": {
+                    "offerId": "anchor",
+                    "workerIndex": 1
+                  },
+                  "upper": {
+                    "offerId": "anchor",
+                    "workerIndex": 1
+                  }
+                },
+                "clock": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "index": 1,
+                "keys": 1,
+                "reportedNs": 90,
+                "returnedNs": 1080,
+                "startedNs": 1069,
+                "submittedNs": 1068
+              }
+            ]
+          },
+          "timing": {
+            "consideredNs": 2,
+            "createdNs": 0,
+            "enqueuedNs": 1,
+            "scheduledNs": 150,
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "spans": [
+              {
+                "endNs": 96,
+                "kind": "remotePending",
+                "startNs": 67
+              }
+            ]
+          }
+        },
+        "offerId": "anchor",
+        "promptTokens": 32,
+        "routerBestTokens": 0,
+        "routerSelectedTokens": 0,
+        "workerReportedTokens": null
+      },
+      {
+        "native": {
+          "externalTokens": 16,
+          "localTokens": 0,
+          "storeLookup": null,
+          "storeTransfers": {
+            "expectedWorkers": 2,
+            "loads": [
+              {
+                "clock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "index": 0,
+                "keys": 1,
+                "reportedNs": 80,
+                "returnedNs": 64,
+                "startedNs": 47,
+                "submittedNs": 46
+              },
+              {
+                "causalWitness": {
+                  "lower": {
+                    "offerId": "other_clock",
+                    "workerIndex": 1
+                  },
+                  "upper": {
+                    "offerId": "other_clock",
+                    "workerIndex": 1
+                  }
+                },
+                "clock": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "index": 1,
+                "keys": 1,
+                "reportedNs": 97,
+                "returnedNs": 3075,
+                "startedNs": 3048,
+                "submittedNs": 3047
+              }
+            ]
+          },
+          "timing": {
+            "consideredNs": 2,
+            "createdNs": 0,
+            "enqueuedNs": 1,
+            "scheduledNs": 150,
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "spans": [
+              {
+                "endNs": 108,
+                "kind": "remotePending",
+                "startNs": 45
+              }
+            ]
+          }
+        },
+        "offerId": "other_clock",
+        "promptTokens": 32,
+        "routerBestTokens": 0,
+        "routerSelectedTokens": 0,
+        "workerReportedTokens": null
+      },
+      {
+        "native": {
+          "externalTokens": 16,
+          "localTokens": 0,
+          "storeLookup": null,
+          "storeTransfers": {
+            "expectedWorkers": 2,
+            "loads": [
+              {
+                "clock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "index": 0,
+                "keys": 1,
+                "reportedNs": 90,
+                "returnedNs": 70,
+                "startedNs": 52,
+                "submittedNs": 51
+              },
+              {
+                "clock": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "index": 1,
+                "keys": 1,
+                "returnedNs": 3055,
+                "startedNs": 3052,
+                "submittedNs": 3051
+              }
+            ]
+          },
+          "timing": {
+            "consideredNs": 2,
+            "createdNs": 0,
+            "enqueuedNs": 1,
+            "scheduledNs": 150,
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "spans": [
+              {
+                "endNs": 100,
+                "kind": "remotePending",
+                "startNs": 50
+              }
+            ]
+          }
+        },
+        "offerId": "failed_ack",
+        "promptTokens": 32,
+        "routerBestTokens": 0,
+        "routerSelectedTokens": 0,
+        "workerReportedTokens": null
+      }
+    ],
+    "requireStageTiming": true,
+    "schemaVersion": 1
+  },
+  "kind": "kimi-causal-store-clocks-fixture",
+  "leanVerdict": {
+    "details": {
+      "causalStoreDelivery": {
+        "lowerP90Ns": 30,
+        "offerBounds": [
+          {
+            "lastReturnEarliestNs": 67,
+            "lastReturnLatestNs": 90,
+            "offerId": "target",
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "schedulerNotifiedNs": 120
+          },
+          {
+            "lastReturnEarliestNs": 75,
+            "lastReturnLatestNs": 90,
+            "offerId": "anchor",
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "schedulerNotifiedNs": 96
+          },
+          {
+            "lastReturnEarliestNs": 64,
+            "lastReturnLatestNs": 97,
+            "offerId": "other_clock",
+            "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "schedulerNotifiedNs": 108
+          }
+        ],
+        "offers": 3,
+        "upperP90Ns": 53
+      },
+      "checkedOffers": 4,
+      "joinedTimingOffers": 4,
+      "nativeStatsPresent": 4,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 4,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 4,
+      "routerZerosWithNativeReuse": 4,
+      "routerZerosWithNativeZero": 0,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 0,
+      "routerZerosWithoutNativeStats": 0,
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": 1,
+          "createdToScheduleP90Ns": 150,
+          "enqueueToFirstConsiderationP90Ns": 1,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 148,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 4,
+          "otherAfterConsiderationP90Ns": 119,
+          "remotePendingOffers": 4,
+          "remotePendingP90Ns": 110,
+          "storeTransferTiming": {
+            "completeOffers": 4,
+            "lastRankReturnToSchedulerP90Ns": null,
+            "offers": 4,
+            "sameClockDeliveryOffers": 0,
+            "workerLoads": 8,
+            "workerReadStartToReturnP90Ns": 59,
+            "workerSubmitToReadStartP90Ns": 1
+          },
+          "timedOffers": 4
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 4
+    },
+    "reason": "prefill_stage_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "manifest": {
+    "causalStoreClocks": true,
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "overlaySha256": {
+      "vllm/distributed/kv_transfer/kv_connector/utils.py": "f5803c9bd8e8663bb9612e85c5301781367fc4f47f33a7cd4f8e490968e90c14",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "d9278e030cddf7f75503a26fad0be942fc41150eaf1d131e6c63b805a5fea48d",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "95f3d1c2e52820b69a48c793160fa4d324e427fab24b8a6c02b6ebfb971d3ec3",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "3539805718f354925c6d7ee1fa90cde935ecbe79fbe995ae4f1912a45835dd2f",
+      "vllm/v1/core/sched/scheduler.py": "f231c74c2798594eb26a931e1af1b4eae367afc644196f694737f588f81ad68a",
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "767f435761e27c7e7fe9da04a580dda146c2bd5dbc3a50f062d64d2d3eb86c00",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee"
+    },
+    "sourceSha256": {
+      "vllm/distributed/kv_transfer/kv_connector/utils.py": "5a434875f17f9035771ad29f6b26569458fb81bfd41a6ea05f81e1e090164002",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204"
+    },
+    "stageTiming": true,
+    "storeLoadTiming": true
+  },
+  "matchedNativeOutcomes": true,
+  "negativeControls": {
+    "ack_after_scheduler": "invalid_prefill_reuse_shadow_evidence",
+    "tied_worker_timestamp": "invalid_prefill_reuse_shadow_evidence",
+    "wrong_clock": "invalid_prefill_reuse_shadow_evidence"
+  },
+  "schemaVersion": 1,
+  "scope": "Pinned output aggregation with scripted workers, clocks and requests",
+  "workerClockTransformPreservedBounds": true
+}

@@ -186,6 +186,19 @@ python3 -B -m experiments.qualify_kimi_store_load_timing /path/to/int96c /tmp/ki
 
 Enable `DYNO_LEAN_PREFILL_STORE_LOAD_TIMING=1` with stage timing on the same isolated prefill workers. Give the engine scope a unique value per prefill deployment start. Pass the worker logs to the existing shadow checker with repeated `--store-worker-log` arguments. Pass `--store-worker-topology` with a `kimi-store-load-topology` version 1 registry whose `groups` carry `scope`, `engineDpRank` and the expected `workers` with `ppRank`, `pcpRank` and `tpRank`. Build that registry from the launch layout and check that every captured process belongs to the selected run. Keep the same complete arrival cohort when comparing the stock and observer starts.
 
+#### Bound delivery across prefill hosts
+
+For multi-node prefill, stage the same overlay with `--causal-store-clocks`. It logs each regular worker's receive report at the coordinator before aggregation. Run this diagnostic where Mooncake Store is the only receive connector on prefill. Add `receiveConnector: "MooncakeStoreConnector"` to each group in the worker registry and add the actual executor `outputIndex` for every registered PP, PCP and TP worker. Use the startup allocation and process layout to check the mapping. Include the coordinator report lines with the `--native-log` inputs. Salvaged reports carry uncertain rank provenance, so the observer leaves them out.
+
+The scheduler enters the pending state before submitting the load to its workers. A worker's successful read return precedes that worker's report reaching the coordinator. If a different load on the same worker clock submitted before the target returned, its scheduler-side pending timestamp is also a lower bound on the target return. If another load on that clock returned later, its report at the coordinator gives an upper bound. Lean checks both references against the captured offer, worker and coordinator clocks and requires strict order between different attempts. It records the resulting interval per offer in `causalStoreDelivery.offerBounds`, in the scheduler's clock. Missing ranks and unjoined reports yield no cross-host timing.
+
+The pinned aggregation fixture preserved the native decisions, kept a salvaged report out, and checked three complete scripted intervals. For one offer, other messages narrowed the last-rank return to **67–90 ns** in the scripted scheduler clock. Lean rejected a cross-clock reference, equal timestamps on different attempts, and a rank report after the scheduler notification. These are host-message bounds. Destination validity and the first dependent GPU issue still need separate observations. [Cross-host fixture](results/kimi-causal-store-clocks-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-prefill-observers --queue-gates --causal-store-clocks
+python3 -B -m experiments.qualify_kimi_causal_store_clocks /path/to/int96c /tmp/kimi-causal-store-clocks.json
+```
+
 ### Decision for a loaded residency test
 
 The December 10 Astra review prioritized one stock dependency capture over a residency comparison. Bracket the observer start with fresh stock repeats and check output parity, tail latency and qualified goodput. The historical HT1 jobs served vLLM int-5. The observer is qualified on int-96c. The HT1 export has no native attempt ID, so attach each observed wait to the offer from the run that produced it. To investigate the historical configuration, port the observer to the exact int-5 source and first reproduce its operating point. To run the int-96c observer, seal a new stock baseline and derive the crossing counts from that run's fixed burst and held-out arrival cohorts.

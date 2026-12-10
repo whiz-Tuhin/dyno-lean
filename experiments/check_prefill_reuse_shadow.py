@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from dynosim.capture import sha256
 from .check_handoff_isolation import frontend_trace
-from .kimi_store_load_join import capture_join, worker_registry
+from .kimi_store_load_join import add_causal_witnesses, capture_join, worker_registry
 from .live_engine_codesign import load_plan
 from .prepare_ranked_first_decode import nonnegative
 from .vllm_prefill_reuse_shadow import MARKER as NATIVE_MARKER
@@ -98,7 +98,10 @@ def join(frontend, routes, native, layout, store_capture=None):
                                        "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
             if store_capture is not None:
                 rows[request]["native"]["storeTransfers"] = store_capture(event)
-    return list(rows.values()), sum(stage == "route" for _, stage in seen)
+    result = list(rows.values())
+    if store_capture is not None:
+        add_causal_witnesses(result)
+    return result, sum(stage == "route" for _, stage in seen)
 
 
 def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker,
@@ -118,7 +121,7 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
     if store_worker_topology is not None:
         raw_workers = store_worker_topology.read_bytes()
         raw_loads = [path.read_bytes() for path in store_worker_logs]
-        store_capture = capture_join(worker_registry(json.loads(raw_workers)), raw_loads)
+        store_capture = capture_join(worker_registry(json.loads(raw_workers)), raw_loads, raw_native)
         worker_digest = {"storeTopologySha256": sha256(raw_workers),
                          "storeLoadLogSha256": [sha256(raw) for raw in raw_loads]}
     ordered_frontend = {offer: frontend[offer] for offer in offers}

@@ -2086,6 +2086,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{transfers['offers']} scripted offers · {transfers['completeOffers']} complete "
                                            f"rank sets · {transfers['sameClockDeliveryOffers']} comparable with scheduler"),
                                 **recorded_receipt(load_timing_receipt)})
+    cross_clock_receipt = "kimi-causal-store-clocks-fixture.json"
+    cross_clock = read(campaign_dashboard.RESULTS / cross_clock_receipt)
+    clock_verdict = cross_clock.get("leanVerdict", {})
+    if clock_verdict.get("reason") == "prefill_stage_timing_checked" and cross_clock.get("matchedNativeOutcomes"):
+        bounds = clock_verdict["details"]["causalStoreDelivery"]
+        hardware_checks.append({"title": "Kimi store delivery across worker clocks", "state": "CHECKED",
+                                "collection": "Pinned rank aggregation with scripted clock domains",
+                                "status": (f"{bounds['offers']} offers bounded in the scheduler clock · "
+                                           "missing or contradictory rank evidence gets no interval"),
+                                **recorded_receipt(cross_clock_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

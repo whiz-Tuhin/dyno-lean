@@ -17,6 +17,7 @@ CAPTURE_QUEUE_GATES = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_QUEUE
 CAPTURE_STORE_LOADS = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_STORE_LOAD_TIMING") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
+STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
@@ -53,6 +54,17 @@ def store_load_returned(meta, key_count):
     if capture := getattr(meta, "dyno_lean_store_load", None):
         row = {**capture, "phase": "returned", "returnedNs": monotonic_ns(), "keys": key_count}
         LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
+
+
+def store_worker_report(output_index, result):
+    if not result.finished_recving:
+        return
+    row = {"schemaVersion": 1, "scope": SCOPE, "outputIndex": output_index,
+           "clock": clock_domain(), "observedNs": monotonic_ns()}
+    failed = result.failed_recving or ()
+    for attempt in sorted(result.finished_recving):
+        payload = {**row, "attemptId": attempt, "failed": attempt in failed}
+        LOGGER.info("%s%s", STORE_REPORT_MARKER, json.dumps(payload, separators=(",", ":")))
 
 
 class PrefillTiming:
