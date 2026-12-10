@@ -1,0 +1,400 @@
+{
+  "gainScored": false,
+  "independentRescoreMatched": true,
+  "kind": "gb300-cohort-wait-headroom",
+  "leanInputSha256": "b5aa0f8ca02df5fc88a480e28126248f6a6a01138cc033132232721f4379f68a",
+  "leanVerdict": {
+    "details": {
+      "arms": [
+        {
+          "everyOpposingWait": {
+            "goodput": 218,
+            "p95LongTtftUs": 180535,
+            "p95ShortTtftUs": 126563,
+            "p95TtftUs": 159496,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 263,
+                "misses": 1
+              },
+              {
+                "inputTokens": 266,
+                "misses": 2
+              },
+              {
+                "inputTokens": 512,
+                "misses": 2
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 17
+              }
+            ]
+          },
+          "observed": {
+            "goodput": 216,
+            "p95LongTtftUs": 182745,
+            "p95ShortTtftUs": 142100,
+            "p95TtftUs": 161622,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 263,
+                "misses": 3
+              },
+              {
+                "inputTokens": 266,
+                "misses": 2
+              },
+              {
+                "inputTokens": 512,
+                "misses": 2
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 17
+              }
+            ]
+          },
+          "offers": 240,
+          "shortBehindEager": {
+            "goodput": 218,
+            "p95LongTtftUs": 182745,
+            "p95ShortTtftUs": 126563,
+            "p95TtftUs": 159496,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 263,
+                "misses": 1
+              },
+              {
+                "inputTokens": 266,
+                "misses": 2
+              },
+              {
+                "inputTokens": 512,
+                "misses": 2
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 17
+              }
+            ]
+          },
+          "shortBehindEagerOffers": 64
+        },
+        {
+          "everyOpposingWait": {
+            "goodput": 212,
+            "p95LongTtftUs": 183427,
+            "p95ShortTtftUs": 130696,
+            "p95TtftUs": 169768,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 265,
+                "misses": 4
+              },
+              {
+                "inputTokens": 266,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 5
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 18
+              }
+            ]
+          },
+          "observed": {
+            "goodput": 205,
+            "p95LongTtftUs": 183427,
+            "p95ShortTtftUs": 153235,
+            "p95TtftUs": 169768,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 256,
+                "misses": 3
+              },
+              {
+                "inputTokens": 263,
+                "misses": 4
+              },
+              {
+                "inputTokens": 265,
+                "misses": 4
+              },
+              {
+                "inputTokens": 266,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 5
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 18
+              }
+            ]
+          },
+          "offers": 240,
+          "shortBehindEager": {
+            "goodput": 212,
+            "p95LongTtftUs": 183427,
+            "p95ShortTtftUs": 130696,
+            "p95TtftUs": 169768,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 265,
+                "misses": 4
+              },
+              {
+                "inputTokens": 266,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 5
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 18
+              }
+            ]
+          },
+          "shortBehindEagerOffers": 65
+        },
+        {
+          "everyOpposingWait": {
+            "goodput": 222,
+            "p95LongTtftUs": 164994,
+            "p95ShortTtftUs": 131924,
+            "p95TtftUs": 156851,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 263,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 2
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 15
+              }
+            ]
+          },
+          "observed": {
+            "goodput": 218,
+            "p95LongTtftUs": 165587,
+            "p95ShortTtftUs": 146181,
+            "p95TtftUs": 164008,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 256,
+                "misses": 1
+              },
+              {
+                "inputTokens": 263,
+                "misses": 3
+              },
+              {
+                "inputTokens": 264,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 2
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 15
+              }
+            ]
+          },
+          "offers": 240,
+          "shortBehindEager": {
+            "goodput": 222,
+            "p95LongTtftUs": 165587,
+            "p95ShortTtftUs": 131924,
+            "p95TtftUs": 156851,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 263,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 2
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 15
+              }
+            ]
+          },
+          "shortBehindEagerOffers": 68
+        },
+        {
+          "everyOpposingWait": {
+            "goodput": 219,
+            "p95LongTtftUs": 177197,
+            "p95ShortTtftUs": 126525,
+            "p95TtftUs": 161959,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 256,
+                "misses": 1
+              },
+              {
+                "inputTokens": 265,
+                "misses": 2
+              },
+              {
+                "inputTokens": 266,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 3
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 14
+              }
+            ]
+          },
+          "observed": {
+            "goodput": 216,
+            "p95LongTtftUs": 177197,
+            "p95ShortTtftUs": 144910,
+            "p95TtftUs": 162174,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 256,
+                "misses": 2
+              },
+              {
+                "inputTokens": 263,
+                "misses": 2
+              },
+              {
+                "inputTokens": 265,
+                "misses": 2
+              },
+              {
+                "inputTokens": 266,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 3
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 14
+              }
+            ]
+          },
+          "offers": 240,
+          "shortBehindEager": {
+            "goodput": 219,
+            "p95LongTtftUs": 177197,
+            "p95ShortTtftUs": 126525,
+            "p95TtftUs": 161959,
+            "remainingMissesByInputTokens": [
+              {
+                "inputTokens": 256,
+                "misses": 1
+              },
+              {
+                "inputTokens": 265,
+                "misses": 2
+              },
+              {
+                "inputTokens": 266,
+                "misses": 1
+              },
+              {
+                "inputTokens": 512,
+                "misses": 3
+              },
+              {
+                "inputTokens": 1024,
+                "misses": 14
+              }
+            ]
+          },
+          "shortBehindEagerOffers": 65
+        }
+      ]
+    },
+    "reason": "cohort_wait_upper_bound_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "limits": {
+    "meanItlUs": 30000,
+    "responseUs": 400000,
+    "ttftUs": 150000
+  },
+  "probeStatus": "probe_perturbed_workload",
+  "sameShapeTimings": {
+    "overTtftTarget": {
+      "medianMs": {
+        "decodeReceiptToIssueMs": 0.189809,
+        "prefillCompleteToFirstDecodeTokenMs": 92.1024015,
+        "prefillMs": 73.9099895,
+        "prefillWaitMs": 0.13446550000000002
+      },
+      "offers": 64
+    },
+    "withinTtftTarget": {
+      "medianMs": {
+        "decodeReceiptToIssueMs": 0.174898,
+        "prefillCompleteToFirstDecodeTokenMs": 69.1453335,
+        "prefillMs": 72.257966,
+        "prefillWaitMs": 0.135073
+      },
+      "offers": 56
+    }
+  },
+  "schemaVersion": 1,
+  "scope": "Archived instrumented Qwen3-8B GB300 runs; optimistic shifts with inter-token gaps and other work fixed",
+  "sources": [
+    {
+      "arm": "engineOnly",
+      "captureGoodput": 216,
+      "captureP95TtftUs": 161622,
+      "captureSha256": "23bbcf1f4b126326b89e1d208a784653f7f9168b1cc9a24233ac6c198696e94b",
+      "jobId": "4095206"
+    },
+    {
+      "arm": "joint",
+      "captureGoodput": 205,
+      "captureP95TtftUs": 169768,
+      "captureSha256": "88c3f8c6a792418c86d56ec4f16b1efc3baa9d7f0024517364cf8f00403a8c07",
+      "jobId": "4095206"
+    },
+    {
+      "arm": "engineOnly",
+      "captureGoodput": 218,
+      "captureP95TtftUs": 164008,
+      "captureSha256": "d126dcaa62b11e00c20912b90c3cee9b6980e393ee2187b5ab40ccb180e87b3c",
+      "jobId": "4095210"
+    },
+    {
+      "arm": "joint",
+      "captureGoodput": 216,
+      "captureP95TtftUs": 162174,
+      "captureSha256": "5de233eaa927859b7eca24ca596bcddea723da61a88ebb04d91e26658e9a53e5",
+      "jobId": "4095210"
+    }
+  ],
+  "stockGoodputVariation": 4,
+  "tailInputTokens": 1024
+}

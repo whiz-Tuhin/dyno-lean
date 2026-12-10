@@ -1,6 +1,8 @@
-import Std
+import Lean.Data.Json
 
 namespace DynamoVerification.DecodeCohortPacking
+
+open Lean
 
 structure ReadyCohort where
   executable : Nat
@@ -88,5 +90,61 @@ theorem tiesAlternate (short long : ReadyCohort) (preferShort : Bool)
     (equal : short.executable = long.executable) :
     choose short long preferShort true = some preferShort := by
   simp [choose, hl, Nat.not_le.mpr hss, Nat.not_le.mpr hls, hfirst, lfirst, equal]
+
+structure WaitLimits where
+  ttftUs : Nat
+  responseUs : Nat
+  meanItlUs : Nat
+  deriving FromJson
+
+structure WaitOffer where
+  inputTokens : Nat
+  outputTokens : Nat
+  firstTokenUs : Nat
+  responseUs : Nat
+  tokenSpanUs : Nat
+  opposingWaitUs : Nat
+  shortBehindEager : Bool
+  deriving FromJson
+
+def WaitOffer.short (row : WaitOffer) : Bool := row.inputTokens + row.outputTokens ≤ 272
+
+def WaitOffer.valid (row : WaitOffer) : Bool :=
+  row.inputTokens > 0 && row.outputTokens ≥ 2 && row.opposingWaitUs ≤ row.firstTokenUs &&
+    row.firstTokenUs + row.tokenSpanUs ≤ row.responseUs &&
+    (!row.shortBehindEager || (row.short && row.opposingWaitUs > 0))
+
+def WaitOffer.qualifies (row : WaitOffer) (limits : WaitLimits) (advanceUs : Nat) : Bool :=
+  row.firstTokenUs - advanceUs ≤ limits.ttftUs && row.responseUs - advanceUs ≤ limits.responseUs &&
+    row.tokenSpanUs ≤ limits.meanItlUs * (row.outputTokens - 1)
+
+theorem largerAdvanceIsOptimistic (row : WaitOffer) (limits : WaitLimits) (advance cap : Nat)
+    (within : advance ≤ cap) (qualified : row.qualifies limits advance = true) :
+    row.qualifies limits cap = true := by
+  simp [WaitOffer.qualifies] at qualified ⊢
+  exact ⟨⟨by omega, by omega⟩, qualified.2⟩
+
+private def firstTokenP95 (rows : List WaitOffer) (advance : WaitOffer → Nat) : Option Nat :=
+  let sorted := (rows.map fun row => row.firstTokenUs - advance row).mergeSort
+  sorted[(95 * sorted.length + 99) / 100 - 1]?
+
+private def waitScenario (rows : List WaitOffer) (limits : WaitLimits) (advance : WaitOffer → Nat) : Json :=
+  let failed := rows.filter fun row => !row.qualifies limits (advance row)
+  let inputs := (failed.map (·.inputTokens)).eraseDups.mergeSort
+  Json.mkObj [
+    ("goodput", toJson (rows.length - failed.length)),
+    ("p95TtftUs", toJson (firstTokenP95 rows advance)),
+    ("p95ShortTtftUs", toJson (firstTokenP95 (rows.filter WaitOffer.short) advance)),
+    ("p95LongTtftUs", toJson (firstTokenP95 (rows.filter (fun row => !row.short)) advance)),
+    ("remainingMissesByInputTokens", toJson (inputs.map fun n => Json.mkObj [
+      ("inputTokens", toJson n), ("misses", toJson (failed.countP (·.inputTokens == n)))]))]
+
+def waitScreen (rows : List WaitOffer) (limits : WaitLimits) : Json :=
+  Json.mkObj [
+    ("offers", toJson rows.length),
+    ("shortBehindEagerOffers", toJson (rows.countP (·.shortBehindEager))),
+    ("observed", waitScenario rows limits (fun _ => 0)),
+    ("shortBehindEager", waitScenario rows limits (fun row => if row.shortBehindEager then row.opposingWaitUs else 0)),
+    ("everyOpposingWait", waitScenario rows limits WaitOffer.opposingWaitUs)]
 
 end DynamoVerification.DecodeCohortPacking

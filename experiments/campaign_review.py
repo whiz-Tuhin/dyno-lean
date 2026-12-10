@@ -134,6 +134,7 @@ AREA_PRIORITY = {
                 "deepseek-v41-one-turn-affinity-native",
                 "deepseek-v41-frontend-pressure-cpu-mocker", "deepseek-v41-affinity-cpu-mocker-crossover", "kimi-k31-decode-affinity-executor-call",
                 "gb300-cohort-readiness-step-audit-",
+                "gb300-cohort-wait-headroom-",
                 "deepseek-v41-event-residency-cpu-mocker", SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-",
                 "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
@@ -430,7 +431,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
                     "scala-rubin-copy-*.json", "scala-k3-residency-*.json", "glm-rubin-model-token-smoke-*.json",
                     "glm-openengine-arm64-*.json", "glm-rubin-model-token-pair-*.json",
-                    "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
+                    "gb300-cohort-readiness-step-audit-*.json", "gb300-cohort-wait-headroom-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
                     "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json",
@@ -626,6 +627,12 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-prefill-host-scale-qualification":
         summary.update({key: record[key] for key in ("scope", "offers", "workers", "ranksPerWorker", "summary", "median",
                                                     "missingRankRejected", "fullLeanReplay")})
+    if record.get("kind") == "gb300-cohort-wait-headroom":
+        arms = record["leanVerdict"]["details"]["arms"]
+        summary.update(scope=record["scope"], probeStatus=record["probeStatus"], gainScored=False,
+                       stockGoodputVariation=record["stockGoodputVariation"],
+                       goodputDeltas=[arm["everyOpposingWait"]["goodput"] - arm["observed"]["goodput"] for arm in arms],
+                       tailInputTokens=record["tailInputTokens"], sameShapeTimings=record["sameShapeTimings"])
     if record.get("kind") == "glm-c640-arrival-replay":
         verdict = record["leanVerdict"]
         summary.update(scope=record["scope"], links=record["links"], requestCounts=record["archiveRequestCounts"],

@@ -2183,6 +2183,18 @@ def snapshot(state: Path) -> dict:
                                status="checked_device_diagnostic" if pair["status"] == "checked_observation" else "inconclusive")
                 hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                         "result": summary, **recorded_receipt(f"{COHORT_READINESS}-pair-{pair_id}.json")})
+    cohort_wait_receipt = "gb300-cohort-wait-headroom-4095206-4095210.json"
+    cohort_wait = read(campaign_dashboard.RESULTS / cohort_wait_receipt)
+    if cohort_wait.get("leanVerdict", {}).get("status") == "accepted" and cohort_wait.get("independentRescoreMatched"):
+        arms = cohort_wait["leanVerdict"]["details"]["arms"]
+        advances = [arm["everyOpposingWait"]["goodput"] - arm["observed"]["goodput"] for arm in arms]
+        tail_offers = cohort_wait["sameShapeTimings"]["overTtftTarget"]["offers"]
+        hardware_checks.append({"title": "GB300 vLLM payoff from eliminating cohort waits",
+                                "status": (f"Optimistic replay recovers {min(advances)}–{max(advances)} offers per start · "
+                                           f"only {sum(x > cohort_wait['stockGoodputVariation'] for x in advances)} of {len(arms)} "
+                                           f"clear stock variation · {tail_offers} long prompts still miss first-token target"),
+                                "state": "CHECKED", "collection": "Archived instrumented runs · modeled bound only",
+                                **recorded_receipt(cohort_wait_receipt)})
     for namespace, title in (
         (QWEN8B_REFERENCE, "GB300 Qwen3-8B stock output qualification"),
         (QWEN8B_MIXED_REFERENCE, "GB300 Qwen3-8B mixed-context eager output qualification"),

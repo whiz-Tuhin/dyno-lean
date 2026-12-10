@@ -5,6 +5,7 @@ import DynamoVerification.AffinityTail
 import DynamoVerification.ColdPrefillReplay
 import DynamoVerification.PrefillReuseShadow
 import DynamoVerification.PrefillPoolTiming
+import DynamoVerification.DecodeCohortPacking
 import DynamoVerification.DecodeReadiness
 import DynamoVerification.DecodeWaitAudit
 import DynamoVerification.DeviceTimeline
@@ -240,6 +241,20 @@ def checkServingStageAdvance (input : Json) : Verdict :=
     else
       ⟨.accepted, "serving_stage_advance_checked",
         [("screen", ServingTraceTail.jointStageAdvanceScreen offers target prefill decode)], none⟩
+
+def checkCohortWaitUpperBound (input : Json) : Verdict :=
+  let decoded : Except String (DecodeCohortPacking.WaitLimits × List (List DecodeCohortPacking.WaitOffer)) := do
+    header input "cohort-wait-upper-bound"
+    return (← field input "limits", ← field input "arms")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (limits, arms) =>
+    if arms.isEmpty || !arms.all (fun rows => !rows.isEmpty && rows.all DecodeCohortPacking.WaitOffer.valid) ||
+        limits.ttftUs == 0 || limits.responseUs == 0 || limits.meanItlUs == 0 then
+      ⟨.rejected, "invalid_cohort_wait_budget", [], none⟩
+    else
+      ⟨.accepted, "cohort_wait_upper_bound_checked",
+        [("arms", toJson (arms.map (DecodeCohortPacking.waitScreen · limits)))], none⟩
 
 def checkGlmArrivalReplay (input : Json) : Verdict :=
   let decoded : Except String (List (List GlmArrivalReplay.Turn) × Nat × List Nat) := do
